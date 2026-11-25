@@ -130,4 +130,12 @@ test("門市向前、工廠向後，保留舊時間與群組人員日期排序",
   assert.equal(results[3].overtime_end_time, "19:00");
   assert.equal(results[4].overtime_start_time, "08:00");
   assert.equal(results[4].overtime_end_time, "18:00");
+  assert.equal(results[4].overtime_rest_1_start_time, "12:00");
+  assert.equal(results[4].overtime_rest_1_end_time, "12:30");
+  assert.equal(results[3].overtime_use_rest_1, false);
+  rows.push({ employee_code: "X01", employee_name: "其他群組", memberId: "x1", groupName: "其他", groupId: "x", groupSortOrder: 3, memberSortOrder: 1, work_date: "2026-10-05", restDayScheduled: true, overtimeHours: 0, scheduledShiftStartTime: "09:00", scheduledShiftEndTime: "18:00" });
+  await run({ fromDate: "2026-10-01", toDate: "2026-10-31" });
+  const other = exported.exportRows.find(row => row.employee_code === "X01");
+  assert.equal(other.overtime_rest_1_start_time, "13:00");
+  assert.equal(other.overtime_rest_1_end_time, "14:00");
 });

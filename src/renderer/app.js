@@ -3035,7 +3035,7 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
           ? addMinutesToClockTime(baselineEnd, Math.round(hours * 60))
           : baselineEnd;
         const rest1Start = isStore ? "11:30" : addMinutesToClockTime(actualStart, 4 * 60);
-        const rest1End = addMinutesToClockTime(rest1Start, 60);
+        const rest1End = addMinutesToClockTime(rest1Start, isFactory ? 30 : 60);
         return [{
           ...common,
           overtime_type_id: "attendance-rest-day",
