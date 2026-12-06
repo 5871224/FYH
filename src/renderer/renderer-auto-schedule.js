@@ -108,11 +108,11 @@ async function previewAutoSchedule() {
       <div class="form-grid">
         <div class="form-row">
           <label for="autoScheduleStartDate">開始日期</label>
-          <input id="autoScheduleStartDate" type="date" value="${escapeHtml(startDate)}">
+          <input id="autoScheduleStartDate" type="date" value="${escapeHtml(startDate)}" lang="zh-TW">
         </div>
         <div class="form-row">
           <label for="autoScheduleEndDate">結束日期</label>
-          <input id="autoScheduleEndDate" type="date" value="${escapeHtml(endDate)}">
+          <input id="autoScheduleEndDate" type="date" value="${escapeHtml(endDate)}" lang="zh-TW">
         </div>
       </div>
     `,

@@ -153,8 +153,8 @@ function renderPersonalRecordsSection() {
   return `<section class="records-section">
     <div class="records-admin-toolbar personal-record-toolbar">
       <div class="records-admin-filters personal-record-filters">
-        <label class="records-admin-field"><span>開始日期</span><input type="date" value="${escapeHtml(filters.fromDate || "")}" data-personal-record-filter="fromDate"></label>
-        <label class="records-admin-field"><span>結束日期</span><input type="date" value="${escapeHtml(filters.toDate || "")}" data-personal-record-filter="toDate"></label>
+        <label class="records-admin-field"><span>開始日期</span><input type="date" value="${escapeHtml(filters.fromDate || "")}" data-personal-record-filter="fromDate" lang="zh-TW"></label>
+        <label class="records-admin-field"><span>結束日期</span><input type="date" value="${escapeHtml(filters.toDate || "")}" data-personal-record-filter="toDate" lang="zh-TW"></label>
       </div>
     </div>
     ${attendanceState.error ? `<div class="auth-error">${escapeHtml(attendanceState.error)}</div>` : ""}
@@ -211,11 +211,11 @@ function renderMealReportSection() {
         <div class="meal-toolbar-fields meal-report-fields">
           <label class="meal-toolbar-field meal-field-from">
             <span>開始日期</span>
-            <input type="date" value="${escapeHtml(filters.fromDate)}" data-meal-report-filter="fromDate">
+            <input type="date" value="${escapeHtml(filters.fromDate)}" data-meal-report-filter="fromDate" lang="zh-TW">
           </label>
           <label class="meal-toolbar-field meal-field-to">
             <span>結束日期</span>
-            <input type="date" value="${escapeHtml(filters.toDate)}" data-meal-report-filter="toDate">
+            <input type="date" value="${escapeHtml(filters.toDate)}" data-meal-report-filter="toDate" lang="zh-TW">
           </label>
           <label class="meal-toolbar-field meal-field-department">
             <span>單位</span>
@@ -280,8 +280,8 @@ function renderAttendanceReviewSection() {
   return `<section class="records-section">
     <div class="records-admin-toolbar overtime-review-toolbar attendance-review-toolbar">
       <div class="records-admin-filters overtime-review-filters attendance-review-filters">
-        <label class="records-admin-field"><span>開始日期</span><input type="date" value="${escapeHtml(filters.fromDate || "")}" data-attendance-review-filter="fromDate"></label>
-        <label class="records-admin-field"><span>結束日期</span><input type="date" value="${escapeHtml(filters.toDate || "")}" data-attendance-review-filter="toDate"></label>
+        <label class="records-admin-field"><span>開始日期</span><input type="date" value="${escapeHtml(filters.fromDate || "")}" data-attendance-review-filter="fromDate" lang="zh-TW"></label>
+        <label class="records-admin-field"><span>結束日期</span><input type="date" value="${escapeHtml(filters.toDate || "")}" data-attendance-review-filter="toDate" lang="zh-TW"></label>
         <label class="records-admin-field"><span>群組</span><select data-attendance-review-filter="groupId">${attendanceReviewGroupOptions(filters.groupId)}</select></label>
         <label class="records-admin-field"><span>人員</span><select data-attendance-review-filter="memberId">${memberOptions(filters.memberId, review.members)}</select></label>
         <label class="records-admin-field"><span>異常</span><select data-attendance-review-filter="issueType"><option value="" ${!filters.issueType ? "selected" : ""}>全部顯示</option>${(review.issueTypes || []).map((type) => `<option value="${escapeHtml(type)}" ${filters.issueType === type ? "selected" : ""}>${escapeHtml(type)}</option>`).join("")}</select></label>

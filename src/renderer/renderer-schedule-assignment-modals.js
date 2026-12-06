@@ -55,8 +55,8 @@ function openDateRangeActionModal({
     title,
     modalClass: "modal modal-member-form",
     body: `<div class="form-grid">
-      <div class="form-row"><label for="${escapeHtml(startId)}">開始日期</label><input id="${escapeHtml(startId)}" type="date" value="${escapeHtml(startDate)}"></div>
-      <div class="form-row"><label for="${escapeHtml(endId)}">結束日期</label><input id="${escapeHtml(endId)}" type="date" value="${escapeHtml(endDate)}"></div>
+      <div class="form-row"><label for="${escapeHtml(startId)}">開始日期</label><input id="${escapeHtml(startId)}" type="date" value="${escapeHtml(startDate)}" lang="zh-TW"></div>
+      <div class="form-row"><label for="${escapeHtml(endId)}">結束日期</label><input id="${escapeHtml(endId)}" type="date" value="${escapeHtml(endDate)}" lang="zh-TW"></div>
     </div>`,
     footerButtons: actionButton,
     hideFooterClose: true

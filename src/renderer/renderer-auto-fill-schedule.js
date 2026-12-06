@@ -100,11 +100,11 @@ function openAutoFillSchedulePeriodModal() {
       <div class="form-grid">
         <div class="form-row">
           <label for="autoFillScheduleStartDate">開始日期</label>
-          <input id="autoFillScheduleStartDate" type="date" value="${escapeHtml(startDate)}">
+          <input id="autoFillScheduleStartDate" type="date" value="${escapeHtml(startDate)}" lang="zh-TW">
         </div>
         <div class="form-row">
           <label for="autoFillScheduleEndDate">結束日期</label>
-          <input id="autoFillScheduleEndDate" type="date" value="${escapeHtml(endDate)}">
+          <input id="autoFillScheduleEndDate" type="date" value="${escapeHtml(endDate)}" lang="zh-TW">
         </div>
       </div>
       <p class="modal-description">只補月薪人員完全空白的班表格，班別使用人員設定中的第一個排班班別；日薪人員及已有班別、假別或加班的格子不變。</p>

@@ -87,7 +87,7 @@ function openWeekStartSettingModal() {
       <div class="form-grid">
         <div class="form-row">
           <label for="eightWeekStartSetting">八週起算日</label>
-          <input id="eightWeekStartSetting" type="date" value="${escapeHtml(getConfiguredEightWeekAnchorDate())}">
+          <input id="eightWeekStartSetting" type="date" value="${escapeHtml(getConfiguredEightWeekAnchorDate())}" lang="zh-TW">
         </div>
         <div class="form-row">
           <label for="weekStartSetting">每週起算日</label>

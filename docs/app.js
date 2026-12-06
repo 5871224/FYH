@@ -6786,11 +6786,11 @@ function openAutoFillSchedulePeriodModal() {
       <div class="form-grid">
         <div class="form-row">
           <label for="autoFillScheduleStartDate">開始日期</label>
-          <input id="autoFillScheduleStartDate" type="date" value="${escapeHtml(startDate)}">
+          <input id="autoFillScheduleStartDate" type="date" value="${escapeHtml(startDate)}" lang="zh-TW">
         </div>
         <div class="form-row">
           <label for="autoFillScheduleEndDate">結束日期</label>
-          <input id="autoFillScheduleEndDate" type="date" value="${escapeHtml(endDate)}">
+          <input id="autoFillScheduleEndDate" type="date" value="${escapeHtml(endDate)}" lang="zh-TW">
         </div>
       </div>
       <p class="modal-description">只補月薪人員完全空白的班表格，班別使用人員設定中的第一個排班班別；日薪人員及已有班別、假別或加班的格子不變。</p>
@@ -6989,11 +6989,11 @@ async function previewAutoSchedule() {
       <div class="form-grid">
         <div class="form-row">
           <label for="autoScheduleStartDate">開始日期</label>
-          <input id="autoScheduleStartDate" type="date" value="${escapeHtml(startDate)}">
+          <input id="autoScheduleStartDate" type="date" value="${escapeHtml(startDate)}" lang="zh-TW">
         </div>
         <div class="form-row">
           <label for="autoScheduleEndDate">結束日期</label>
-          <input id="autoScheduleEndDate" type="date" value="${escapeHtml(endDate)}">
+          <input id="autoScheduleEndDate" type="date" value="${escapeHtml(endDate)}" lang="zh-TW">
         </div>
       </div>
     `,
@@ -8394,11 +8394,11 @@ function renderDepartmentFormBody(department, attendanceFieldsDisabled) {
       <div class="form-grid">
         <div class="form-row">
           <label for="departmentStartDate">開始日期</label>
-          <input id="departmentStartDate" type="date" value="${escapeHtml(department.startDate || "")}">
+          <input id="departmentStartDate" type="date" value="${escapeHtml(department.startDate || "")}" lang="zh-TW">
         </div>
         <div class="form-row">
           <label for="departmentEndDate">結束日期</label>
-          <input id="departmentEndDate" type="date" value="${escapeHtml(department.endDate || "")}">
+          <input id="departmentEndDate" type="date" value="${escapeHtml(department.endDate || "")}" lang="zh-TW">
         </div>
       </div>
       <div class="form-row checkbox-row checkbox-row-left">
@@ -8435,11 +8435,11 @@ function openDepartmentForm(mode, departmentId = "") {
       <div class="form-grid">
         <div class="form-row">
           <label for="departmentStartDate">開始日期</label>
-          <input id="departmentStartDate" type="date" value="${escapeHtml(department.startDate || "")}">
+          <input id="departmentStartDate" type="date" value="${escapeHtml(department.startDate || "")}" lang="zh-TW">
         </div>
         <div class="form-row">
           <label for="departmentEndDate">結束日期</label>
-          <input id="departmentEndDate" type="date" value="${escapeHtml(department.endDate || "")}">
+          <input id="departmentEndDate" type="date" value="${escapeHtml(department.endDate || "")}" lang="zh-TW">
         </div>
       </div>
       <div class="form-row checkbox-row checkbox-row-left">
@@ -9705,7 +9705,7 @@ function openSchedulePublicationModal() {
   openEntityListModal({
     title: "公開日期",
     modalClass: "modal modal-form-compact",
-    body: `<div class="form-grid"><div class="form-row"><label for="schedulePublicationDate">公開截止日期</label><input id="schedulePublicationDate" type="date" required value="${escapeHtml(getSchedulePublishedUntil(groupId))}"></div><p>沒有「班表管理」權限的人，只能查看公開截止日期及之前的班表。</p></div>`,
+    body: `<div class="form-grid"><div class="form-row"><label for="schedulePublicationDate">公開截止日期</label><input id="schedulePublicationDate" type="date" required value="${escapeHtml(getSchedulePublishedUntil(groupId))}" lang="zh-TW"></div><p>沒有「班表管理」權限的人，只能查看公開截止日期及之前的班表。</p></div>`,
     headerButtons: '<button class="btn-primary" type="button" data-save-schedule-publication>儲存</button>',
     hideFooterClose: true
   });
@@ -9959,7 +9959,7 @@ async function openScheduleArchive() {
   openEntityListModal({
     title: "班表封存",
     modalClass: "modal modal-wide schedule-archive-modal settings-list-modal",
-    body: `${hasGroupPermission(groupFeatureState.currentGroupId, "schedule_manage") && currentGroup ? `<div class="archive-create-row"><div class="form-row"><label>群組</label><div class="readonly-pill">${escapeHtml(currentGroup.name)}</div></div><div class="form-row"><label for="archiveStartDate">開始日期</label><input id="archiveStartDate" type="date" value="${escapeHtml(startDate)}"></div><div class="form-row"><label for="archiveEndDate">結束日期</label><input id="archiveEndDate" type="date" value="${escapeHtml(endDate)}"></div><button class="btn-primary" type="button" data-create-schedule-archive="true">封存</button></div>` : ""}<div class="records-table-wrap"><table class="records-table archive-list-table"><thead><tr><th>群組</th><th>日期範圍</th><th>封存時間</th><th>封存人員</th><th>人員數</th><th>資料筆數</th><th>操作</th></tr></thead><tbody>${(archives || []).map((archive) => `<tr><td>${escapeHtml(archive.group_name || "")}</td><td>${escapeHtml(archive.start_date)}～${escapeHtml(archive.end_date)}</td><td>${escapeHtml(String(archive.archived_at || "").replace("T", " ").slice(0,16))}</td><td>${escapeHtml(archive.archived_by_name || "")}</td><td>${Number(archive.member_count || 0)}</td><td>${Number(archive.entry_count || 0)}</td><td><button class="ghost-btn compact-btn" type="button" data-view-schedule-archive="${escapeHtml(archive.id)}">查看</button>${hasGroupPermission(groupFeatureState.currentGroupId, "schedule_manage") && hasGroupPermission(archive.group_id, "schedule_manage") ? `<button class="ghost-btn compact-btn" type="button" data-unarchive-schedule="${escapeHtml(archive.id)}">解除封存</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="7">尚無封存班表</td></tr>'}</tbody></table></div>`,
+    body: `${hasGroupPermission(groupFeatureState.currentGroupId, "schedule_manage") && currentGroup ? `<div class="archive-create-row"><div class="form-row"><label>群組</label><div class="readonly-pill">${escapeHtml(currentGroup.name)}</div></div><div class="form-row"><label for="archiveStartDate">開始日期</label><input id="archiveStartDate" type="date" value="${escapeHtml(startDate)}" lang="zh-TW"></div><div class="form-row"><label for="archiveEndDate">結束日期</label><input id="archiveEndDate" type="date" value="${escapeHtml(endDate)}" lang="zh-TW"></div><button class="btn-primary" type="button" data-create-schedule-archive="true">封存</button></div>` : ""}<div class="records-table-wrap"><table class="records-table archive-list-table"><thead><tr><th>群組</th><th>日期範圍</th><th>封存時間</th><th>封存人員</th><th>人員數</th><th>資料筆數</th><th>操作</th></tr></thead><tbody>${(archives || []).map((archive) => `<tr><td>${escapeHtml(archive.group_name || "")}</td><td>${escapeHtml(archive.start_date)}～${escapeHtml(archive.end_date)}</td><td>${escapeHtml(String(archive.archived_at || "").replace("T", " ").slice(0,16))}</td><td>${escapeHtml(archive.archived_by_name || "")}</td><td>${Number(archive.member_count || 0)}</td><td>${Number(archive.entry_count || 0)}</td><td><button class="ghost-btn compact-btn" type="button" data-view-schedule-archive="${escapeHtml(archive.id)}">查看</button>${hasGroupPermission(groupFeatureState.currentGroupId, "schedule_manage") && hasGroupPermission(archive.group_id, "schedule_manage") ? `<button class="ghost-btn compact-btn" type="button" data-unarchive-schedule="${escapeHtml(archive.id)}">解除封存</button>` : ""}</td></tr>`).join("") || '<tr><td colspan="7">尚無封存班表</td></tr>'}</tbody></table></div>`,
     hideFooterClose: true
   });
 }
@@ -10061,7 +10061,7 @@ function openMemberForm(mode, memberId = "") {
   openEntityListModal({
     title: `${mode === "edit" ? "修改" : "新增"}人員`,
     modalClass: "modal modal-member-form",
-    body: `<div class="form-grid two-col"><div class="form-row"><label for="memberCode">工號</label><input id="memberCode" type="text" maxlength="12" value="${escapeHtml(member.code)}"></div><div class="form-row"><label for="memberName">姓名</label><input id="memberName" type="text" maxlength="12" value="${escapeHtml(member.name)}"></div><div class="form-row"><label for="memberRole">權限</label><select id="memberRole" ${hasCommonPermission("settings") ? "" : "disabled"}>${renderMemberCustomRoleOptions(member)}</select></div><div class="form-row"><label for="memberNameVi">越文名稱</label><input id="memberNameVi" type="text" maxlength="60" value="${escapeHtml(member.nameVi || "")}" placeholder="可留空"></div><div class="form-row"><label for="memberHireDate">到職日</label><input id="memberHireDate" type="date" value="${escapeHtml(member.hireDate)}"></div><div class="form-row"><label for="memberLeaveDate">離職日</label><input id="memberLeaveDate" type="date" value="${escapeHtml(member.leaveDate)}"></div><div class="form-row"><label for="memberSalaryType">計薪方式</label><select id="memberSalaryType"><option value="monthly" ${member.payByDay ? "" : "selected"}>月薪</option><option value="daily" ${member.payByDay ? "selected" : ""}>日薪</option></select></div><div class="form-row"><label for="memberFixedRestWeekday">例假星期</label><select id="memberFixedRestWeekday">${REST_WEEKDAY_OPTIONS.map((option) => `<option value="${option.value}" ${normalizeRestWeekday(member.fixedRestWeekday) === option.value ? "selected" : ""}>${option.label}</option>`).join("")}</select></div><div class="form-row"><label for="memberGroup">所屬群組</label><select id="memberGroup">${renderMemberGroupOptions(groupId)}</select></div><div class="form-row"><label for="memberDept">所屬單位</label><select id="memberDept">${renderMemberUnitOptions(groupId, member.deptId || "")}</select></div>${mode === "edit" ? `<div class="form-row"><button class="ghost-btn" type="button" data-reset-member-password="${escapeHtml(member.code)}">重設密碼為 000000</button></div>` : ""}<div class="form-row form-row-wide"><label>排班班別</label><div class="schedule-dept-summary-row"><div class="readonly-pill schedule-shift-summary">${escapeHtml(memberShiftNamesForGroup(groupId, selectedShifts))}</div><button class="ghost-btn compact-btn" type="button" data-toggle-schedule-shifts="true">設定</button></div>${renderMemberGroupShiftSelector(groupId, selectedShifts)}</div></div>`,
+    body: `<div class="form-grid two-col"><div class="form-row"><label for="memberCode">工號</label><input id="memberCode" type="text" maxlength="12" value="${escapeHtml(member.code)}"></div><div class="form-row"><label for="memberName">姓名</label><input id="memberName" type="text" maxlength="12" value="${escapeHtml(member.name)}"></div><div class="form-row"><label for="memberRole">權限</label><select id="memberRole" ${hasCommonPermission("settings") ? "" : "disabled"}>${renderMemberCustomRoleOptions(member)}</select></div><div class="form-row"><label for="memberNameVi">越文名稱</label><input id="memberNameVi" type="text" maxlength="60" value="${escapeHtml(member.nameVi || "")}" placeholder="可留空"></div><div class="form-row"><label for="memberHireDate">到職日</label><input id="memberHireDate" type="date" value="${escapeHtml(member.hireDate)}" lang="zh-TW"></div><div class="form-row"><label for="memberLeaveDate">離職日</label><input id="memberLeaveDate" type="date" value="${escapeHtml(member.leaveDate)}" lang="zh-TW"></div><div class="form-row"><label for="memberSalaryType">計薪方式</label><select id="memberSalaryType"><option value="monthly" ${member.payByDay ? "" : "selected"}>月薪</option><option value="daily" ${member.payByDay ? "selected" : ""}>日薪</option></select></div><div class="form-row"><label for="memberFixedRestWeekday">例假星期</label><select id="memberFixedRestWeekday">${REST_WEEKDAY_OPTIONS.map((option) => `<option value="${option.value}" ${normalizeRestWeekday(member.fixedRestWeekday) === option.value ? "selected" : ""}>${option.label}</option>`).join("")}</select></div><div class="form-row"><label for="memberGroup">所屬群組</label><select id="memberGroup">${renderMemberGroupOptions(groupId)}</select></div><div class="form-row"><label for="memberDept">所屬單位</label><select id="memberDept">${renderMemberUnitOptions(groupId, member.deptId || "")}</select></div>${mode === "edit" ? `<div class="form-row"><button class="ghost-btn" type="button" data-reset-member-password="${escapeHtml(member.code)}">重設密碼為 000000</button></div>` : ""}<div class="form-row form-row-wide"><label>排班班別</label><div class="schedule-dept-summary-row"><div class="readonly-pill schedule-shift-summary">${escapeHtml(memberShiftNamesForGroup(groupId, selectedShifts))}</div><button class="ghost-btn compact-btn" type="button" data-toggle-schedule-shifts="true">設定</button></div>${renderMemberGroupShiftSelector(groupId, selectedShifts)}</div></div>`,
     headerButtons: `<button class="btn-primary" type="button" data-save-member="${mode}">${mode === "edit" ? "儲存修改" : "新增"}</button>`,
     hideFooterClose: true
   });
@@ -10113,7 +10113,7 @@ function renderAttendanceReviewSectionWithGroups() {
   const review = ensureAttendanceReviewState();
   const filters = review.filters;
   const rows = review.rows || [];
-  return `<section class="records-section"><div class="records-admin-toolbar overtime-review-toolbar attendance-review-toolbar"><div class="records-admin-filters overtime-review-filters attendance-review-filters"><label class="records-admin-field"><span>開始日期</span><input type="date" value="${escapeHtml(filters.fromDate || "")}" data-attendance-review-filter="fromDate"></label><label class="records-admin-field"><span>結束日期</span><input type="date" value="${escapeHtml(filters.toDate || "")}" data-attendance-review-filter="toDate"></label><label class="records-admin-field"><span>群組</span><select data-attendance-review-filter="groupId">${renderAttendanceGroupOptions(filters.groupId || "")}</select></label><label class="records-admin-field"><span>人員</span><select data-attendance-review-filter="memberId">${memberOptions(filters.memberId, review.members)}</select></label><label class="records-admin-field"><span>異常</span><select data-attendance-review-filter="issueType"><option value="" ${!filters.issueType ? "selected" : ""}>全部顯示</option>${(review.issueTypes || []).map((type) => `<option value="${escapeHtml(type)}" ${filters.issueType === type ? "selected" : ""}>${escapeHtml(type)}</option>`).join("")}</select></label><label class="records-admin-field"><span>狀態</span><select data-attendance-review-filter="status"><option value="unreviewed" ${filters.status === "unreviewed" ? "selected" : ""}>未審</option><option value="reviewed" ${filters.status === "reviewed" ? "selected" : ""}>已審</option><option value="all" ${filters.status === "all" ? "selected" : ""}>全部</option></select></label></div><div class="records-admin-actions overtime-review-actions attendance-review-actions"><button class="ghost-btn compact-btn" type="button" data-export-attendance-review="true">匯出加班</button><button class="primary-btn compact-btn" type="button" data-attendance-review-batch="reviewed">批次審核</button><button class="ghost-btn compact-btn" type="button" data-attendance-review-batch="returned">批次退回</button></div></div>${review.error ? `<div class="auth-error">${escapeHtml(review.error)}</div>` : ""}<div class="records-table-wrap"><table class="records-table attendance-review-table"><thead><tr><th class="attendance-review-check-col"><input type="checkbox" data-attendance-review-check-all></th><th class="attendance-review-date-col">日期</th><th class="attendance-review-employee-col">員工</th><th class="attendance-schedule-icon-col">圖示</th><th>群組－單位</th><th>打卡時間</th><th>上班時數</th><th>加班時數</th><th>備註</th><th>異常</th><th>狀態</th><th>操作</th></tr></thead><tbody>${rows.map((row) => {
+  return `<section class="records-section"><div class="records-admin-toolbar overtime-review-toolbar attendance-review-toolbar"><div class="records-admin-filters overtime-review-filters attendance-review-filters"><label class="records-admin-field"><span>開始日期</span><input type="date" value="${escapeHtml(filters.fromDate || "")}" data-attendance-review-filter="fromDate" lang="zh-TW"></label><label class="records-admin-field"><span>結束日期</span><input type="date" value="${escapeHtml(filters.toDate || "")}" data-attendance-review-filter="toDate" lang="zh-TW"></label><label class="records-admin-field"><span>群組</span><select data-attendance-review-filter="groupId">${renderAttendanceGroupOptions(filters.groupId || "")}</select></label><label class="records-admin-field"><span>人員</span><select data-attendance-review-filter="memberId">${memberOptions(filters.memberId, review.members)}</select></label><label class="records-admin-field"><span>異常</span><select data-attendance-review-filter="issueType"><option value="" ${!filters.issueType ? "selected" : ""}>全部顯示</option>${(review.issueTypes || []).map((type) => `<option value="${escapeHtml(type)}" ${filters.issueType === type ? "selected" : ""}>${escapeHtml(type)}</option>`).join("")}</select></label><label class="records-admin-field"><span>狀態</span><select data-attendance-review-filter="status"><option value="unreviewed" ${filters.status === "unreviewed" ? "selected" : ""}>未審</option><option value="reviewed" ${filters.status === "reviewed" ? "selected" : ""}>已審</option><option value="all" ${filters.status === "all" ? "selected" : ""}>全部</option></select></label></div><div class="records-admin-actions overtime-review-actions attendance-review-actions"><button class="ghost-btn compact-btn" type="button" data-export-attendance-review="true">匯出加班</button><button class="primary-btn compact-btn" type="button" data-attendance-review-batch="reviewed">批次審核</button><button class="ghost-btn compact-btn" type="button" data-attendance-review-batch="returned">批次退回</button></div></div>${review.error ? `<div class="auth-error">${escapeHtml(review.error)}</div>` : ""}<div class="records-table-wrap"><table class="records-table attendance-review-table"><thead><tr><th class="attendance-review-check-col"><input type="checkbox" data-attendance-review-check-all></th><th class="attendance-review-date-col">日期</th><th class="attendance-review-employee-col">員工</th><th class="attendance-schedule-icon-col">圖示</th><th>群組－單位</th><th>打卡時間</th><th>上班時數</th><th>加班時數</th><th>備註</th><th>異常</th><th>狀態</th><th>操作</th></tr></thead><tbody>${rows.map((row) => {
     const token = `${row.user_id}:${row.work_date}`;
     const groupUnit = [row.groupName || row.group_name || "", row.departmentName || row.department_name || ""].filter(Boolean).join("-") || "-";
     return `<tr><td><input type="checkbox" data-attendance-review-check="${escapeHtml(token)}"></td><td>${escapeHtml(row.work_date || "")}</td><td>${escapeHtml(row.employee_name || "")}</td><td class="attendance-schedule-icon-col">${renderScheduleIcon(row)}</td><td>${escapeHtml(groupUnit)}</td><td>${renderPunchLine("上班", row.clock_in_at, row.clock_in_location) || "-"}${renderPunchLine("下班", row.clock_out_at, row.clock_out_location)}</td><td>${row.regularHours ?? ""}</td><td>${row.overtimeHours ?? ""}</td><td>${escapeHtml(row.note || "")}</td><td>${escapeHtml((row.issues || []).join("、") || "正常")}</td><td>${renderReviewStatus(row.reviewed)}</td><td><div class="attendance-review-row-actions"><button class="settings-icon-btn attendance-review-action-btn" type="button" data-edit-attendance-review="${escapeHtml(token)}" aria-label="編輯" title="編輯">${actionIcon("edit")}</button><button class="settings-icon-btn attendance-review-action-btn attendance-review-toggle ${row.reviewed ? "is-reviewed" : "is-unreviewed"}" type="button" data-toggle-attendance-review="${escapeHtml(token)}" data-reviewed="${row.reviewed ? "true" : "false"}" aria-label="${row.reviewed ? "取消審核" : "審核"}" title="${row.reviewed ? "取消審核" : "審核"}"><svg viewBox="0 0 24 24"><path d="M9 4h6l1 2h3v15H5V6h3l1-2z"></path><path d="m9 13 2 2 4-5"></path></svg></button>${row.id ? `<button class="settings-icon-btn attendance-review-action-btn" type="button" data-view-attendance-history="${escapeHtml(row.id)}" aria-label="歷程" title="歷程"><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"></path><path d="M3 4v5h5"></path><path d="M12 7v5l3 2"></path></svg></button>` : ""}</div></td></tr>`;
@@ -11253,8 +11253,8 @@ function renderPersonalRecordsSection() {
   return `<section class="records-section">
     <div class="records-admin-toolbar personal-record-toolbar">
       <div class="records-admin-filters personal-record-filters">
-        <label class="records-admin-field"><span>開始日期</span><input type="date" value="${escapeHtml(filters.fromDate || "")}" data-personal-record-filter="fromDate"></label>
-        <label class="records-admin-field"><span>結束日期</span><input type="date" value="${escapeHtml(filters.toDate || "")}" data-personal-record-filter="toDate"></label>
+        <label class="records-admin-field"><span>開始日期</span><input type="date" value="${escapeHtml(filters.fromDate || "")}" data-personal-record-filter="fromDate" lang="zh-TW"></label>
+        <label class="records-admin-field"><span>結束日期</span><input type="date" value="${escapeHtml(filters.toDate || "")}" data-personal-record-filter="toDate" lang="zh-TW"></label>
       </div>
     </div>
     ${attendanceState.error ? `<div class="auth-error">${escapeHtml(attendanceState.error)}</div>` : ""}
@@ -11311,11 +11311,11 @@ function renderMealReportSection() {
         <div class="meal-toolbar-fields meal-report-fields">
           <label class="meal-toolbar-field meal-field-from">
             <span>開始日期</span>
-            <input type="date" value="${escapeHtml(filters.fromDate)}" data-meal-report-filter="fromDate">
+            <input type="date" value="${escapeHtml(filters.fromDate)}" data-meal-report-filter="fromDate" lang="zh-TW">
           </label>
           <label class="meal-toolbar-field meal-field-to">
             <span>結束日期</span>
-            <input type="date" value="${escapeHtml(filters.toDate)}" data-meal-report-filter="toDate">
+            <input type="date" value="${escapeHtml(filters.toDate)}" data-meal-report-filter="toDate" lang="zh-TW">
           </label>
           <label class="meal-toolbar-field meal-field-department">
             <span>單位</span>
@@ -11380,8 +11380,8 @@ function renderAttendanceReviewSection() {
   return `<section class="records-section">
     <div class="records-admin-toolbar overtime-review-toolbar attendance-review-toolbar">
       <div class="records-admin-filters overtime-review-filters attendance-review-filters">
-        <label class="records-admin-field"><span>開始日期</span><input type="date" value="${escapeHtml(filters.fromDate || "")}" data-attendance-review-filter="fromDate"></label>
-        <label class="records-admin-field"><span>結束日期</span><input type="date" value="${escapeHtml(filters.toDate || "")}" data-attendance-review-filter="toDate"></label>
+        <label class="records-admin-field"><span>開始日期</span><input type="date" value="${escapeHtml(filters.fromDate || "")}" data-attendance-review-filter="fromDate" lang="zh-TW"></label>
+        <label class="records-admin-field"><span>結束日期</span><input type="date" value="${escapeHtml(filters.toDate || "")}" data-attendance-review-filter="toDate" lang="zh-TW"></label>
         <label class="records-admin-field"><span>群組</span><select data-attendance-review-filter="groupId">${attendanceReviewGroupOptions(filters.groupId)}</select></label>
         <label class="records-admin-field"><span>人員</span><select data-attendance-review-filter="memberId">${memberOptions(filters.memberId, review.members)}</select></label>
         <label class="records-admin-field"><span>異常</span><select data-attendance-review-filter="issueType"><option value="" ${!filters.issueType ? "selected" : ""}>全部顯示</option>${(review.issueTypes || []).map((type) => `<option value="${escapeHtml(type)}" ${filters.issueType === type ? "selected" : ""}>${escapeHtml(type)}</option>`).join("")}</select></label>
@@ -12578,8 +12578,8 @@ function renderAttachmentManager(){
     +'<div class="attachment-progress" role="progressbar" aria-valuenow="'+Math.round(pct)+'" aria-valuemin="0" aria-valuemax="100"><span style="width:'+pct+'%;background:'+(pct>=90?'#b44b41':pct>=80?'#bb891d':'#4387ba')+'"></span></div>'
     +'<small><span>剩餘</span> '+attachmentSize(Math.max(0,limit-bytes))+'</small></div>'
     +'<div class="records-admin-toolbar"><div class="records-admin-filters attachment-manager-filters">'
-    +'<label class="records-admin-field"><span>開始日期</span><input type="date" value="'+escapeHtml(s.filters.fromDate)+'" data-att-filter="fromDate"></label>'
-    +'<label class="records-admin-field"><span>結束日期</span><input type="date" value="'+escapeHtml(s.filters.toDate)+'" data-att-filter="toDate"></label>'
+    +'<label class="records-admin-field"><span>開始日期</span><input type="date" value="'+escapeHtml(s.filters.fromDate)+'" data-att-filter="fromDate" lang="zh-TW"></label>'
+    +'<label class="records-admin-field"><span>結束日期</span><input type="date" value="'+escapeHtml(s.filters.toDate)+'" data-att-filter="toDate" lang="zh-TW"></label>'
     +'</div><div class="records-admin-actions"><button type="button" class="ghost-btn compact-btn" data-att-batch>整批刪除</button></div></div>'
     +(s.error?'<p class="auth-error">'+escapeHtml(s.error)+'</p>':'')
     +'<div class="records-table-wrap"><table class="records-table attachment-manager-table"><thead><tr>'
@@ -14254,8 +14254,8 @@ function openDateRangeActionModal({
     title,
     modalClass: "modal modal-member-form",
     body: `<div class="form-grid">
-      <div class="form-row"><label for="${escapeHtml(startId)}">開始日期</label><input id="${escapeHtml(startId)}" type="date" value="${escapeHtml(startDate)}"></div>
-      <div class="form-row"><label for="${escapeHtml(endId)}">結束日期</label><input id="${escapeHtml(endId)}" type="date" value="${escapeHtml(endDate)}"></div>
+      <div class="form-row"><label for="${escapeHtml(startId)}">開始日期</label><input id="${escapeHtml(startId)}" type="date" value="${escapeHtml(startDate)}" lang="zh-TW"></div>
+      <div class="form-row"><label for="${escapeHtml(endId)}">結束日期</label><input id="${escapeHtml(endId)}" type="date" value="${escapeHtml(endDate)}" lang="zh-TW"></div>
     </div>`,
     footerButtons: actionButton,
     hideFooterClose: true
@@ -14673,7 +14673,7 @@ function openWeekStartSettingModal() {
       <div class="form-grid">
         <div class="form-row">
           <label for="eightWeekStartSetting">八週起算日</label>
-          <input id="eightWeekStartSetting" type="date" value="${escapeHtml(getConfiguredEightWeekAnchorDate())}">
+          <input id="eightWeekStartSetting" type="date" value="${escapeHtml(getConfiguredEightWeekAnchorDate())}" lang="zh-TW">
         </div>
         <div class="form-row">
           <label for="weekStartSetting">每週起算日</label>

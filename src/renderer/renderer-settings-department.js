@@ -134,11 +134,11 @@ function renderDepartmentFormBody(department, attendanceFieldsDisabled) {
       <div class="form-grid">
         <div class="form-row">
           <label for="departmentStartDate">開始日期</label>
-          <input id="departmentStartDate" type="date" value="${escapeHtml(department.startDate || "")}">
+          <input id="departmentStartDate" type="date" value="${escapeHtml(department.startDate || "")}" lang="zh-TW">
         </div>
         <div class="form-row">
           <label for="departmentEndDate">結束日期</label>
-          <input id="departmentEndDate" type="date" value="${escapeHtml(department.endDate || "")}">
+          <input id="departmentEndDate" type="date" value="${escapeHtml(department.endDate || "")}" lang="zh-TW">
         </div>
       </div>
       <div class="form-row checkbox-row checkbox-row-left">
@@ -175,11 +175,11 @@ function openDepartmentForm(mode, departmentId = "") {
       <div class="form-grid">
         <div class="form-row">
           <label for="departmentStartDate">開始日期</label>
-          <input id="departmentStartDate" type="date" value="${escapeHtml(department.startDate || "")}">
+          <input id="departmentStartDate" type="date" value="${escapeHtml(department.startDate || "")}" lang="zh-TW">
         </div>
         <div class="form-row">
           <label for="departmentEndDate">結束日期</label>
-          <input id="departmentEndDate" type="date" value="${escapeHtml(department.endDate || "")}">
+          <input id="departmentEndDate" type="date" value="${escapeHtml(department.endDate || "")}" lang="zh-TW">
         </div>
       </div>
       <div class="form-row checkbox-row checkbox-row-left">

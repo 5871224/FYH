@@ -75,8 +75,8 @@ function renderAttachmentManager(){
     +'<div class="attachment-progress" role="progressbar" aria-valuenow="'+Math.round(pct)+'" aria-valuemin="0" aria-valuemax="100"><span style="width:'+pct+'%;background:'+(pct>=90?'#b44b41':pct>=80?'#bb891d':'#4387ba')+'"></span></div>'
     +'<small><span>剩餘</span> '+attachmentSize(Math.max(0,limit-bytes))+'</small></div>'
     +'<div class="records-admin-toolbar"><div class="records-admin-filters attachment-manager-filters">'
-    +'<label class="records-admin-field"><span>開始日期</span><input type="date" value="'+escapeHtml(s.filters.fromDate)+'" data-att-filter="fromDate"></label>'
-    +'<label class="records-admin-field"><span>結束日期</span><input type="date" value="'+escapeHtml(s.filters.toDate)+'" data-att-filter="toDate"></label>'
+    +'<label class="records-admin-field"><span>開始日期</span><input type="date" value="'+escapeHtml(s.filters.fromDate)+'" data-att-filter="fromDate" lang="zh-TW"></label>'
+    +'<label class="records-admin-field"><span>結束日期</span><input type="date" value="'+escapeHtml(s.filters.toDate)+'" data-att-filter="toDate" lang="zh-TW"></label>'
     +'</div><div class="records-admin-actions"><button type="button" class="ghost-btn compact-btn" data-att-batch>整批刪除</button></div></div>'
     +(s.error?'<p class="auth-error">'+escapeHtml(s.error)+'</p>':'')
     +'<div class="records-table-wrap"><table class="records-table attachment-manager-table"><thead><tr>'
