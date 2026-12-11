@@ -2804,20 +2804,6 @@ thead th.today,
   overflow: auto;
 }
 
-.department-settings-table-wrap {
-  flex: none;
-  overflow: visible;
-}
-
-.department-settings-table-wrap::after {
-  content: "";
-  position: absolute;
-  inset: -1px;
-  z-index: 3;
-  pointer-events: none;
-  border: 1px solid var(--line);
-  border-radius: 18px;
-}
 
 .settings-table,
 .member-table,
@@ -2845,9 +2831,6 @@ thead th.today,
   border-top: none;
 }
 
-.settings-table-row-shift {
-  grid-template-columns: minmax(76px, 0.55fr) minmax(96px, 0.65fr) minmax(64px, 0.42fr) minmax(280px, 2.7fr) minmax(92px, 0.62fr) minmax(68px, 0.45fr) minmax(72px, 0.45fr);
-}
 
 .settings-member-list {
   display: flex;
@@ -2875,13 +2858,6 @@ thead th.today,
   background: #f6f9ff;
 }
 
-.settings-table-row-leave {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-}
-
-.settings-table-row-overtime {
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-}
 
 .settings-table-head,
 .member-table-head,
@@ -2995,9 +2971,6 @@ thead th.today,
   color: #a04c39;
 }
 
-.member-table-row {
-  grid-template-columns: minmax(86px, 0.7fr) minmax(90px, 0.7fr) minmax(240px, 2.5fr) minmax(52px, 0.38fr) minmax(96px, 0.7fr) minmax(62px, 0.48fr) minmax(74px, 0.55fr) minmax(72px, 0.45fr);
-}
 
 .member-shift-pill-list {
   display: flex;
@@ -3081,9 +3054,6 @@ thead th.today,
   height: auto;
 }
 
-.department-settings-table-department .department-settings-row {
-  grid-template-columns: minmax(76px, 0.55fr) minmax(220px, 2.1fr) minmax(74px, 0.45fr);
-}
 
 .department-settings-table-member .department-settings-row {
   grid-template-columns: minmax(120px, 0.7fr) minmax(260px, 2fr) minmax(74px, 0.45fr);
@@ -3101,10 +3071,6 @@ thead th.today,
   min-width: 0;
 }
 
-.settings-table-row-shift > div:not(.settings-member-list),
-.member-table-row > div:not(.member-shift-pill-list):not(.member-date-stack) {
-  white-space: nowrap;
-}
 
 .settings-table-row-shift > .settings-member-list,
 .member-table-row > .member-shift-pill-list {
@@ -3409,7 +3375,6 @@ thead th.today,
   }
 
   .member-table-row {
-    grid-template-columns: minmax(76px, 0.7fr) minmax(82px, 0.7fr) minmax(210px, 2.3fr) minmax(48px, 0.38fr) minmax(88px, 0.7fr) minmax(58px, 0.48fr) minmax(68px, 0.55fr) minmax(68px, 0.45fr);
     gap: 8px;
     padding: 6px 12px;
     font-size: 12px;
@@ -3425,25 +3390,11 @@ thead th.today,
     font-size: 12px;
   }
 
-  .settings-table-row-shift {
-    grid-template-columns: minmax(70px, 0.55fr) minmax(90px, 0.65fr) minmax(58px, 0.42fr) minmax(240px, 2.7fr) minmax(86px, 0.62fr) minmax(62px, 0.45fr) minmax(68px, 0.45fr);
-  }
-
-  .department-settings-table-department .department-settings-row {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 
   .department-settings-table-member .department-settings-row {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  .settings-table-row-leave {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-  }
-
-  .settings-table-row-overtime {
-    grid-template-columns: repeat(7, minmax(0, 1fr));
-  }
 
   .settings-table-name {
     font-size: 12px;

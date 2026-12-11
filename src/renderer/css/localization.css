@@ -72,21 +72,16 @@ html[lang="vi"] :is(.form-row label, .modal-description, .section-subtitle, .rea
   overflow-wrap: anywhere;
   min-width: 0;
 }
-html[lang="vi"] :is(.records-table, .settings-table-head, .member-table-head, .department-settings-head) .fyh-vi-text {
+html[lang="vi"] .records-table .fyh-vi-text {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-html[lang="vi"] :is(.settings-table-name, .settings-table-meta, .settings-table-preview, .schedule-dept-summary).fyh-vi-text {
+html[lang="vi"] .schedule-dept-summary.fyh-vi-text {
   white-space: normal;
   overflow-wrap: anywhere;
   text-overflow: clip;
 }
-html[lang="vi"] :is(.settings-table-row-shift, .member-table-row, .department-settings-row) > .fyh-vi-text {
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-html[lang="vi"] :is(.settings-view-toggle, .member-shift-pill, .record-tabs button, .meal-stats-grid > div) {
+html[lang="vi"] :is(.settings-view-toggle, .record-tabs button, .meal-stats-grid > div) {
   white-space: normal;
   overflow-wrap: anywhere;
 }

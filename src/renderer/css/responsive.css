@@ -134,7 +134,6 @@ body:not(.is-authenticated) .toolbar-card {
   }
 
 
-
   /* 手機首頁使用瀏覽器實際可視高度，極短畫面保留自然捲動。 */
   body.is-home-view .home-card {
     height: calc(100dvh - 12px);
@@ -299,37 +298,6 @@ body:not(.is-authenticated) .toolbar-card {
   }
 
   /* 今天日期沿用全裝置共用的微亮藍色提示，避免手機版另行覆蓋。 */
-
-  /* 手機版設定表格維持可讀欄寬，超出畫面時由表格容器水平捲動，不再硬塞進單一螢幕。 */
-  .department-settings-modal .department-settings-table-wrap,
-  .member-settings-modal .member-table-scroll,
-  .catalog-settings-modal .settings-table-scroll {
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    -webkit-overflow-scrolling: touch;
-  }
-
-  .department-settings-modal .department-settings-table-department,
-  .department-settings-modal .department-settings-table-department .department-settings-row {
-    min-width: 900px;
-  }
-
-  .member-settings-modal .member-table,
-  .member-settings-modal .member-table-row {
-    min-width: 980px;
-  }
-
-  .catalog-settings-modal .settings-table-row-shift {
-    min-width: 920px;
-  }
-
-  .catalog-settings-modal .settings-table-row-leave {
-    min-width: 760px;
-  }
-
-  .catalog-settings-modal .settings-table-row-overtime {
-    min-width: 840px;
-  }
 
   /* 手機表單欄數契約：頁面表單與打卡編輯器預設單欄；一般設定編輯視窗明確保留雙欄。 */
   .form-grid,

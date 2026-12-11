@@ -1,4 +1,4 @@
-﻿:root {
+:root {
   --ui-control-height: 40px;
   --ui-control-height-compact: 34px;
   --ui-control-radius: 12px;
@@ -506,24 +506,123 @@ body.is-meal-view .meal-tabs ~ .records-section {
   content: "-";
 }
 
+/* Settings list grid layout: one owner for all languages and screen sizes.
+ * The scroll frame fits the viewport; the shared table width keeps headers
+ * and rows aligned. Horizontal scrolling is available whenever required. */
+:is(.member-settings-modal, .catalog-settings-modal) :is(.member-table-wrap, .settings-table-wrap) {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+:is(.member-settings-modal, .catalog-settings-modal) :is(.member-table-scroll, .settings-table-scroll),
+.department-settings-modal .department-settings-table-wrap {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.department-settings-modal .department-settings-table-wrap {
+  flex: 1 1 auto;
+}
+.member-settings-modal .member-table,
+.catalog-settings-modal .settings-table,
+.department-settings-modal .department-settings-table {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: var(--settings-table-min-width);
+  max-width: none;
+}
+.member-settings-modal .member-table {
+  --settings-table-min-width: 980px;
+}
+.catalog-settings-modal .settings-table {
+  --settings-table-min-width: 920px;
+}
+.catalog-settings-modal .settings-table:has(.settings-table-row-leave) {
+  --settings-table-min-width: 760px;
+}
+.catalog-settings-modal .settings-table:has(.settings-table-row-overtime) {
+  --settings-table-min-width: 840px;
+}
+.department-settings-modal .department-settings-table {
+  --settings-table-min-width: 720px;
+}
+.member-settings-modal .member-table-row,
+.catalog-settings-modal .settings-table-row,
+.department-settings-modal .department-settings-row {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
 .member-settings-modal .member-table-row {
-  grid-template-columns: var(--settings-drag-column-width) 104px minmax(96px, 1fr) minmax(170px, 1.45fr) 64px 108px 84px 78px var(--settings-action-column-width);
+  grid-template-columns: var(--settings-drag-column-width) minmax(84px, .82fr) minmax(100px, 1fr) minmax(180px, 1.72fr) minmax(76px, .76fr) minmax(104px, .88fr) minmax(78px, .68fr) minmax(86px, .75fr) var(--settings-action-column-width);
 }
-
 .catalog-settings-modal .settings-table-row-shift {
-  grid-template-columns: var(--settings-drag-column-width) minmax(96px, .65fr) minmax(96px, .65fr) minmax(64px, .42fr) minmax(280px, 2.7fr) minmax(92px, .62fr) minmax(68px, .45fr) var(--settings-action-column-width);
+  grid-template-columns: var(--settings-drag-column-width) minmax(90px, .72fr) minmax(96px, .9fr) minmax(68px, .56fr) minmax(230px, 2.25fr) minmax(104px, .9fr) minmax(72px, .68fr) var(--settings-action-column-width);
 }
-
 .catalog-settings-modal .settings-table-row-leave {
-  grid-template-columns: var(--settings-drag-column-width) repeat(6, minmax(0, 1fr)) var(--settings-action-column-width);
+  grid-template-columns: var(--settings-drag-column-width) minmax(86px, 1fr) minmax(76px, .8fr) minmax(110px, 1.4fr) repeat(3, minmax(76px, 1fr)) var(--settings-action-column-width);
 }
-
 .catalog-settings-modal .settings-table-row-overtime {
-  grid-template-columns: var(--settings-drag-column-width) repeat(6, minmax(0, 1fr)) var(--settings-action-column-width);
+  grid-template-columns: var(--settings-drag-column-width) minmax(80px, .8fr) minmax(100px, 1fr) repeat(3, minmax(108px, 1fr)) minmax(72px, .7fr) var(--settings-action-column-width);
 }
-
-.department-settings-table-department .department-settings-row {
-  grid-template-columns: 30px minmax(76px, .55fr) minmax(220px, 2.1fr) minmax(74px, .45fr);
+.department-settings-modal .department-settings-table-department .department-settings-row {
+  grid-template-columns: var(--settings-drag-column-width) minmax(80px, .62fr) minmax(180px, 1.8fr) minmax(104px, .8fr) minmax(72px, .5fr) minmax(80px, .6fr) var(--settings-action-column-width);
+}
+:is(.member-settings-modal .member-table-row, .catalog-settings-modal .settings-table-row, .department-settings-modal .department-settings-row) > * {
+  min-width: 0;
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
+}
+:is(.member-table-head, .settings-table-head, .department-settings-head) > div {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.department-settings-modal .department-settings-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.department-settings-modal .department-settings-date-stack {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  line-height: 1.35;
+  white-space: nowrap;
+}
+.department-settings-modal .department-settings-flag {
+  text-align: center;
+}
+.department-settings-modal .member-inline-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.department-settings-modal .department-settings-table-department .member-table-actions {
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+.department-settings-modal .department-settings-table-department .member-table-actions .settings-icon-btn {
+  flex: 0 0 auto;
+}
+.member-settings-modal .member-table-row > div:not(.member-date-stack):not(.member-table-actions),
+.catalog-settings-modal .settings-table-row > div:not(.settings-table-actions),
+.department-settings-modal .department-settings-row > div:not(.department-settings-date-stack):not(.member-table-actions) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:is(.member-settings-modal, .catalog-settings-modal, .department-settings-modal) :is(.settings-table-preview, .settings-table-name, .settings-table-meta, .member-shift-pill) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
 }
 
 .member-order-drag-col,
@@ -640,12 +739,6 @@ body.is-meal-view .meal-tabs ~ .records-section {
 .overtime-review-table .overtime-review-action-buttons .compact-btn {
   padding-left: 10px !important;
   padding-right: 10px !important;
-}
-
-@media (max-width: 900px) {
-  .member-settings-modal .member-table-row {
-    grid-template-columns: var(--settings-drag-column-width) 92px minmax(80px, .9fr) minmax(150px, 1.25fr) 54px 92px 72px 68px var(--settings-action-column-width);
-  }
 }
 
 /* Mobile meal settings: retain the desktop table structure and keep every product on one row. */
@@ -804,20 +897,6 @@ body.is-meal-view .meal-tabs ~ .records-section {
   }
 }
 
-/* Settings grids must own their full intrinsic width so sticky headers keep
- * their background, borders and column alignment while the scroll frame moves. */
-.member-settings-modal .member-table,
-.catalog-settings-modal .settings-table {
-  width: max-content;
-  min-width: 100%;
-}
-
-.member-settings-modal .member-table-row,
-.catalog-settings-modal .settings-table-row {
-  width: 100%;
-  min-width: 100%;
-}
-
 .member-settings-modal .member-table-head {
   z-index: 4;
   isolation: isolate;
@@ -881,35 +960,11 @@ body.is-meal-view .meal-tabs ~ .records-section {
   border-radius: 999px;
 }
 
-.department-settings-modal .department-settings-table {
-  width: max-content;
-  min-width: 100%;
-}
-
-.department-settings-modal .department-settings-row {
-  width: 100%;
-}
-
-.catalog-settings-modal .settings-table-row > *,
-.member-settings-modal .member-table-row > * {
-  min-width: 0;
-}
 
 .department-settings-modal .modal-body {
   overflow: hidden;
 }
 
-.department-settings-modal .department-settings-table-wrap {
-  flex: 1 1 auto;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-}
-
-.department-settings-modal .department-settings-table-department .department-settings-row {
-  min-width: 720px;
-  grid-template-columns: 30px 120px minmax(390px, 1fr) 90px;
-}
 
 .catalog-settings-modal .settings-table-head,
 .department-settings-modal .department-settings-head {
@@ -1003,16 +1058,6 @@ body.is-meal-view .meal-tabs ~ .records-section {
   }
 }
 
-/* Department rows must keep the same four-column order as the header. */
-.department-settings-modal .department-settings-table-department .settings-order-drag-col {
-  grid-column: 1;
-  order: 0;
-}
-
-.department-settings-modal .department-settings-table-department .department-settings-title {
-  grid-column: 2;
-  order: 0;
-}
 
 .department-settings-title {
   display: grid;
@@ -1026,21 +1071,6 @@ body.is-meal-view .meal-tabs ~ .records-section {
   line-height: 1.25;
 }
 
-.department-settings-modal .department-settings-table-department .member-inline-list {
-  grid-column: 3;
-  order: 0;
-}
-
-.department-settings-modal .department-settings-table-department .member-table-actions {
-  grid-column: 4;
-  order: 0;
-}
-
-/* The department table wrapper itself is the scroll frame; do not scroll a duplicate border overlay. */
-.department-settings-modal .department-settings-table-wrap::after {
-  content: none;
-  display: none;
-}
 
 /* Phones scroll the schedule table directly, so the duplicate scrollbar above the date header is hidden. */
 @media (max-width: 640px) {
@@ -1069,10 +1099,6 @@ body.is-meal-view .meal-tabs ~ .records-section {
   body {
     overflow-x: hidden;
   }
-
-
-
-
 
 
   .modal-overlay,

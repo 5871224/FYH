@@ -3,7 +3,7 @@ const path = require("node:path");
 
 const root = path.resolve(__dirname, "..");
 const cssDir = path.join(root, "src", "renderer", "css");
-const files = ["foundation.css", "schedule.css", "components.css", "responsive.css", "pages.css", "app-shell.css"];
+const files = ["foundation.css", "schedule.css", "schedule-print.css", "components.css", "responsive.css", "pages.css", "app-shell.css", "localization.css"];
 
 function stripComments(source) {
   return source.replace(/\/\*[\s\S]*?\*\//g, "");
@@ -174,4 +174,25 @@ console.log(`CSS audit completed: ${rules.length} rules, ${exactGroups.length} e
 if (checkOnly && exactGroups.length) {
   console.error(`Found ${exactGroups.length} exact duplicate CSS rule group(s).`);
   process.exit(1);
+}
+
+/* All settings grids have exactly one component-owned layout. */
+const settingsGridSelector = /(?:\.member-table-row|\.settings-table-row-(?:shift|leave|overtime)|\.department-settings-table-department\s+\.department-settings-row)(?![\w-])/;
+const settingsGrids = rules.filter((rule) => settingsGridSelector.test(rule.selector) && rule.properties.some((entry) => entry.property === "grid-template-columns"));
+const settingsLayoutViolations = [];
+if (settingsGrids.length !== 5 || new Set(settingsGrids.map((rule) => rule.selector)).size !== 5) {
+  settingsLayoutViolations.push("Expected exactly five unique settings grid definitions");
+}
+for (const rule of settingsGrids) {
+  if (rule.file !== "components.css" || rule.context !== "root") settingsLayoutViolations.push(location(rule) + " settings grid belongs in components.css");
+}
+for (const rule of rules) {
+  if (!/\.member-table-scroll|\.settings-table-scroll|\.department-settings-table-wrap/.test(rule.selector)) continue;
+  if (rule.properties.some((entry) => /^(?:overflow|overflow-x)$/.test(entry.property) && /^(?:hidden|clip)(?:\s|$)/.test(entry.value))) {
+    settingsLayoutViolations.push(location(rule) + " settings scroll frame must not hide horizontal overflow");
+  }
+}
+if (settingsLayoutViolations.length) {
+  console.error(settingsLayoutViolations.join("\n"));
+  if (checkOnly) process.exit(1);
 }
