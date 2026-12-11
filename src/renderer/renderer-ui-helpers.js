@@ -4,11 +4,7 @@
 
 function reportValidationError(message) {
   setSaveStatus(message);
-  if (window.schedulerApi?.showMessage) {
-    window.schedulerApi.showMessage("提示", message);
-    return;
-  }
-  window.alert(message);
+  showInfoMessage(message);
 }
 
 function syncCoreActionsMenu() {

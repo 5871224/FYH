@@ -1,3 +1,101 @@
 .fyh-language-switch{display:inline-flex;align-items:center}
 .fyh-language-switch select{min-height:40px;padding:0 34px 0 12px;border:1px solid rgba(166,143,111,.35);border-radius:12px;background:#fffdf8;color:var(--text,#2b241c);font-weight:700;outline:none}
 .fyh-localized-name-field input{width:100%}
+
+/* Vietnamese layout variants: compact labels, intrinsic sizing and wrapping.
+ * Schedule date and data cells retain their original dimensions. */
+html[lang="vi"] :is(.primary-btn, .ghost-btn, .nav-btn, .btn-primary, .btn-cancel):not(.toolbar-history-btn):not(.toolbar-collapse-toggle) {
+  max-width: 100%;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: center;
+  height: auto;
+  padding-block: 6px;
+}
+html[lang="vi"] #coreActionsMenu {
+  width: min(244px, calc(100vw - 24px));
+  min-width: 0;
+  max-width: calc(100vw - 24px);
+}
+html[lang="vi"] .core-actions-menu-trigger {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+html[lang="vi"] .core-actions-menu-arrow {
+  flex-shrink: 0;
+}
+html[lang="vi"] .core-actions-submenu .ops-btn {
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 981px) {
+  html[lang="vi"] #coreActionsMenu {
+    width: max-content;
+    min-width: 136px;
+    max-width: 240px;
+  }
+  html[lang="vi"] .core-actions-submenu {
+    width: max-content;
+    min-width: 190px;
+    max-width: min(340px, calc(100vw - 280px));
+  }
+}
+html[lang="vi"] .modal {
+  max-width: 100%;
+}
+html[lang="vi"] .modal:not(.modal-wide):not(.settings-list-modal):not(.member-settings-modal):not(.department-settings-modal) {
+  width: min(520px, 100%);
+}
+html[lang="vi"] .modal-header h3 {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+html[lang="vi"] .modal-header-tools {
+  flex-shrink: 1;
+  min-width: 0;
+}
+html[lang="vi"] .modal-footer,
+html[lang="vi"] .modal-header-actions {
+  flex-wrap: wrap;
+}
+html[lang="vi"] .form-row,
+html[lang="vi"] .form-row :is(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+html[lang="vi"] :is(.form-row label, .modal-description, .section-subtitle, .readonly-pill, .permission-group-summary-row > strong, .group-unit-tag) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+html[lang="vi"] :is(.records-table, .settings-table-head, .member-table-head, .department-settings-head) .fyh-vi-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[lang="vi"] :is(.settings-table-name, .settings-table-meta, .settings-table-preview, .schedule-dept-summary).fyh-vi-text {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+}
+html[lang="vi"] :is(.settings-table-row-shift, .member-table-row, .department-settings-row) > .fyh-vi-text {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html[lang="vi"] :is(.settings-view-toggle, .member-shift-pill, .record-tabs button, .meal-stats-grid > div) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 980px) {
+  html[lang="vi"] .modal-header h3 {
+    font-size: clamp(15px, 4.2vw, 20px);
+  }
+  html[lang="vi"] body.is-schedule-view .nav-actions > .nav-btn {
+    white-space: normal;
+    min-height: var(--schedule-nav-control-height);
+  }
+}
