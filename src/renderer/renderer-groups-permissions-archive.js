@@ -378,9 +378,9 @@ function renderGroupSettingsRows() {
       <td class="group-drag-col"><span class="group-drag-handle" title="拖曳排序">≡</span></td>
       <td class="group-code-col">${escapeHtml(group.code || "")}</td><td class="group-name-col">${escapeHtml(group.name || "")}</td>
       <td class="group-units-cell" title="${escapeHtml(groupUnitNames(group))}">${renderGroupUnitTags(group)}</td>
-      <td class="group-meal-col"><input type="checkbox" ${group.mealEnabled ? "checked" : ""} disabled aria-label="可否訂餐"></td>
+      <td class="group-meal-col"><input type="checkbox" ${group.mealEnabled ? "checked" : ""} data-group-meal-enabled="${escapeHtml(group.id)}" aria-label="可否訂餐"></td>
       <td class="group-status-col"><span class="group-status ${group.status === "active" ? "is-active" : "is-inactive"}">${group.status === "active" ? "啟用" : "停用"}</span></td>
-      <td class="group-actions-cell group-actions-col"><button class="settings-icon-btn" type="button" data-edit-schedule-group="${escapeHtml(group.id)}" aria-label="編輯" title="編輯">${actionIcon("edit")}</button><button class="ghost-btn compact-btn" type="button" data-toggle-schedule-group="${escapeHtml(group.id)}">${group.status === "active" ? "停用" : "啟用"}</button><button class="settings-icon-btn settings-icon-btn-danger" type="button" data-delete-schedule-group="${escapeHtml(group.id)}" aria-label="刪除" title="刪除">${actionIcon("delete")}</button></td>
+      <td class="group-actions-col"><div class="group-actions-cell"><button class="settings-icon-btn" type="button" data-edit-schedule-group="${escapeHtml(group.id)}" aria-label="編輯" title="編輯">${actionIcon("edit")}</button><button class="ghost-btn compact-btn" type="button" data-toggle-schedule-group="${escapeHtml(group.id)}">${group.status === "active" ? "停用" : "啟用"}</button><button class="settings-icon-btn settings-icon-btn-danger" type="button" data-delete-schedule-group="${escapeHtml(group.id)}" aria-label="刪除" title="刪除">${actionIcon("delete")}</button></div></td>
     </tr>`).join("");
 }
 
@@ -442,6 +442,15 @@ async function saveScheduleGroupFromForm() {
   await window.schedulerApi.saveScheduleGroup({ id: existing?.id || "", code, name, nameVi, mealEnabled: Boolean(document.getElementById("groupMealEnabled")?.checked), status: document.getElementById("groupStatus")?.value || "active", sortOrder: existing?.sortOrder ?? getAllGroups().length });
   await reloadGroupApplicationState();
   openGroupSettings();
+}
+
+async function setScheduleGroupMealEnabled(groupId, enabled) {
+  if (!hasCommonPermission("settings")) return;
+  const group = getAllGroups().find((item) => item.id === groupId);
+  if (!group || Boolean(group.mealEnabled) === enabled) return;
+  await window.schedulerApi.saveScheduleGroup({ id: group.id, code: group.code, name: group.name, mealEnabled: enabled, status: group.status, sortOrder: group.sortOrder });
+  await reloadGroupApplicationState();
+  if (modalContext.category === "group-settings") openGroupSettings();
 }
 
 async function toggleScheduleGroup(groupId) {
@@ -811,6 +820,19 @@ function bindGroupFeatureEvents() {
   document.addEventListener("change", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLInputElement || target instanceof HTMLSelectElement)) return;
+    if (target.dataset.groupMealEnabled !== undefined) {
+      const groupId = target.dataset.groupMealEnabled;
+      const previous = Boolean(getAllGroups().find((group) => group.id === groupId)?.mealEnabled);
+      const controls = Array.from(document.querySelectorAll("[data-group-meal-enabled]"));
+      controls.forEach((control) => { control.disabled = true; });
+      void setScheduleGroupMealEnabled(groupId, target.checked)
+        .catch((error) => {
+          if (target.isConnected) target.checked = previous;
+          reportValidationError(error.message);
+        })
+        .finally(() => { controls.forEach((control) => { if (control.isConnected) control.disabled = false; }); });
+      return;
+    }
     if (target.id === "scheduleGroupSelect") { void switchScheduleGroup(target.value); return; }
     if (target.id === "memberGroup") { syncMemberGroupFields(target.value); return; }
     if (target.dataset.roleGroupPermissionName === "schedule_manage" && target.checked) {

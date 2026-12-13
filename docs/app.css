@@ -6672,7 +6672,6 @@ body:not(.is-authenticated) .toolbar-card {
   #scheduleGroupSelect { min-width: 6.5rem; }
   .archive-create-row { grid-template-columns: 1fr 1fr; }
   .archive-create-row .btn-primary { width: 100%; }
-  .group-actions-cell { flex-wrap: wrap; }
   .group-settings-table { min-width: 720px; }
 }
 
