@@ -912,7 +912,10 @@ async function runPeriodExport(type) {
       : "目前沒有可匯出的加班資料";
   try {
     setSaveStatus("正在準備匯出資料...", true);
-    const exportRows = filterExportRowsToCurrentGroup(await window.schedulerApi.loadScheduleExportRows(startDate, endDate));
+    const groupId = groupFeatureState.currentGroupId;
+    const rows = await window.schedulerApi.loadScheduleExportRows(startDate, endDate, groupId);
+    if (groupId !== groupFeatureState.currentGroupId) throw new Error("群組已變更，請重新匯出");
+    const exportRows = filterExportRowsToCurrentGroup(rows);
     const result = await window.schedulerApi[method]({
       state,
       startDate,

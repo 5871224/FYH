@@ -188,7 +188,6 @@ function renderMealReportSection() {
     const pages = Math.max(1, Math.ceil(total / pageSize));
     const allDetails = Array.isArray(report.exportDetails) ? report.exportDetails : (report.details || []);
     const details = report.details || [];
-    const companySubsidy = Number(report.companySubsidy || 55);
     const withWarningNote = (row) => [row.note || "", row.clockDeletedWarning ? "上班打卡已刪除" : ""].filter(Boolean).join("；");
     const itemRows = Array.from(allDetails.reduce((map, row) => {
       const key = `${row.productName || ""}:${Number(row.unitPrice || 0)}`;
@@ -345,6 +344,11 @@ function renderMealSettingsSection() {
       <div class="meal-admin-toolbar meal-settings-toolbar">
         <div class="meal-toolbar-fields meal-settings-fields">
           <label class="meal-toolbar-field meal-settings-toolbar-label">
+            <span>群組</span>
+            <select data-meal-settings-group>${getAllGroups().filter((group) => hasGroupPermission(group.id, "meal_admin")).map((group) =>
+              `<option value="${escapeHtml(group.id)}" ${group.id === mealAdmin.groupId ? "selected" : ""}>${escapeHtml(group.name)}</option>`).join("")}</select>
+          </label>
+          <label class="meal-toolbar-field meal-settings-toolbar-label">
             <span>截止時間</span>
             <input type="time" value="${escapeHtml(String(mealAdmin.settings?.daily_cutoff_time || "10:30").slice(0, 5))}" data-meal-cutoff-time>
           </label>
@@ -355,7 +359,7 @@ function renderMealSettingsSection() {
         </div>
         <div class="meal-toolbar-actions">
           <button class="ghost-btn" type="button" data-add-meal-product="true">新增商品</button>
-          <button class="primary-btn" type="button" data-save-meal-settings="true">儲存設定</button>
+          <button class="primary-btn" type="button" data-save-meal-settings="true" ${mealAdmin.loading || mealAdmin.error ? "disabled" : ""}>儲存設定</button>
         </div>
       </div>
       ${mealAdmin.error ? `<div class="auth-error">${escapeHtml(mealAdmin.error)}</div>` : ""}

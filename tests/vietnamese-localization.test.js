@@ -29,7 +29,7 @@ test("Vietnamese fixed UI covers settings lists, forms, home and attendance revi
     '"人員設定": "Cài đặt nhân viên"',
     '"班別設定": "Cài đặt ca"',
     '"假別設定": "Cài đặt loại nghỉ"',
-    '"權限設定": "Cài đặt quyền"',
+    '"權限設定": "Phân quyền"',
     '"越文名稱": "Tên tiếng Việt"',
     '"所屬人員": "Nhân viên thuộc bộ phận"',
     '"角色名稱": "Tên vai trò"',
@@ -41,7 +41,7 @@ test("Vietnamese fixed UI covers settings lists, forms, home and attendance revi
     '"修改假別": "Sửa loại nghỉ"',
     '"修改角色": "Sửa vai trò"',
     '"批次審核": "Duyệt hàng loạt"',
-    '"匯入": "Nhập dữ liệu"',
+    '"匯入": "Nhập"',
     '"功能": "Chức năng"',
     '"修改群組": "Sửa nhóm"',
     '"新增群組": "Thêm nhóm"',
@@ -130,8 +130,8 @@ test("member save persists Vietnamese full name through the member Edge function
 test("function menu tables and action controls have Vietnamese labels", () => {
   const source = read("src/renderer/renderer-i18n.js");
   const required = [
-    ["自動排班期間", "Khoảng thời gian xếp ca tự động"],
-    ["自動補班期間", "Khoảng thời gian bổ sung ca tự động"],
+    ["自動排班期間", "Kỳ xếp ca tự động"],
+    ["自動補班期間", "Kỳ bổ ca tự động"],
     ["產生預覽", "Tạo bản xem trước"],
     ["預覽列印", "Xem trước khi in"],
     ["條件類型", "Loại điều kiện"],
@@ -146,11 +146,11 @@ test("function menu tables and action controls have Vietnamese labels", () => {
     ["封存", "Lưu trữ"],
     ["解除封存", "Bỏ lưu trữ"],
     ["群組－單位", "Nhóm－Bộ phận"],
-    ["班表查看", "Xem lịch làm việc"],
-    ["班表管理", "Quản lý lịch làm việc"],
-    ["八週起算日", "Ngày bắt đầu chu kỳ 8 tuần"],
-    ["每週起算日", "Ngày bắt đầu tuần"],
-    ["每月起算日", "Ngày bắt đầu tháng"],
+    ["班表查看", "Xem lịch"],
+    ["班表管理", "Quản lý lịch"],
+    ["八週起算日", "Đầu chu kỳ 8 tuần"],
+    ["每週起算日", "Đầu tuần"],
+    ["每月起算日", "Đầu tháng"],
     ["星期一", "Thứ hai"],
     ["星期日", "Chủ nhật"]
   ];

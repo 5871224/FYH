@@ -33,7 +33,7 @@ test("檔案僅能經私有 Storage 和配額預留完成上傳",()=>{
 
 test("未審附件的編輯權限由伺服器按所有者與審核狀態判斷",()=>{
   const backend=read("supabase/functions/attendance-attachments/index.ts");
-  assert.match(backend,/const canEdit=ownerId===actor\.id&&!review\.data\?\.reviewed_at/);
+  assert.match(backend,/const canEdit=ownerId===actor\.id&&!\(review\.data .*\)\?\.reviewed_at/);
   assert.match(backend,/isProfileEmployedOn\(actor,date\)&&date<=taipeiDateString\(\)/);
   assert.match(backend,/return Response\.json\(\{rows:await rowsForDay\(ctx,ownerId,date\),canEdit\}\)/);
   assert.match(backend,/if\(r\.data\?\.reviewed_at\)throw new Error\("該日期已審核，不能修改附件"\)/);

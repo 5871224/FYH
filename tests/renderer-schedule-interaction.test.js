@@ -93,7 +93,7 @@ test("第三階段應維持核心來源與建置順序", () => {
     "function getSlot(memberId, day) {",
     "function getScheduleCellFromEvent(event) {",
     "function copyScheduleRangeToClipboard() {",
-    "function restoreScheduleSnapshot(snapshot) {"
+    "function restoreScheduleSnapshot(snapshot, remember = false) {"
   ];
   for (const marker of movedMarkers) assert.equal(renderer.includes(marker), false, `renderer.js 仍包含：${marker}`);
 
@@ -104,5 +104,5 @@ test("第三階段應維持核心來源與建置順序", () => {
   assert.equal(moduleOrder.every((index) => index >= 0), true);
   assert.equal(moduleOrder.every((index, position) => position === 0 || index > moduleOrder[position - 1]), true);
   assert.equal(renderer.split(/\r?\n/).length < 6350, true);
-  assert.equal(readRendererCore(root).includes("function restoreScheduleSnapshot(snapshot)"), true);
+  assert.equal(readRendererCore(root).includes("function restoreScheduleSnapshot(snapshot, remember = false)"), true);
 });

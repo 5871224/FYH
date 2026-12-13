@@ -46,7 +46,7 @@ function formatSchedulerError(error, fallback = "操作失敗") {
     message.includes("Could not find the 'overtime_end_time' column of 'schedule_entries'") ||
     message.includes("Could not find the 'overtime_start_time' column of 'schedule_entries'")
   ) {
-    return "加班資料庫尚未套用新版欄位，請先確認 supabase/001_current_schema.sql 與 002_current_updates.sql 已套用。";
+    return "加班資料庫尚未套用新版欄位，請確認待套用的資料庫增量更新。";
   }
   return message || fallback;
 }

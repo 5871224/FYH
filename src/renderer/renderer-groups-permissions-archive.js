@@ -455,9 +455,10 @@ async function toggleScheduleGroup(groupId) {
 async function deleteScheduleGroup(groupId) {
   const group = getAllGroups().find((item) => item.id === groupId);
   if (!group) return;
-  const typed = window.prompt(`刪除「${group.name}」後，未封存班表、群組內單位、班別及目前歸屬設定將一併刪除。已封存班表保留。\n\n請輸入「${group.name}」確認刪除：`) || "";
+  const counts = await window.schedulerApi.previewScheduleImpact(group.id);
+  const typed = window.prompt(`刪除「${group.name}」將刪除未封存班表 ${counts.unarchivedSchedules} 筆、單位 ${counts.departments} 個、班別 ${counts.shifts} 個，並解除 ${counts.members} 人的群組歸屬。保留 ${counts.archives} 筆封存。\n\n請輸入「${group.name}」確認刪除：`) || "";
   if (typed !== group.name) return;
-  await window.schedulerApi.deleteScheduleGroup(group.id, typed);
+  await window.schedulerApi.deleteScheduleGroup(group.id, typed, counts);
   localStorage.removeItem("fyh.schedule.groupId");
   await reloadGroupApplicationState();
   openGroupSettings();
@@ -655,8 +656,9 @@ async function createScheduleArchive() {
   const startDate = document.getElementById("archiveStartDate")?.value || "";
   const endDate = document.getElementById("archiveEndDate")?.value || "";
   if (!group || !startDate || !endDate || startDate > endDate) { reportValidationError("封存日期範圍不正確"); return; }
-  if (!await confirmAction(`確定封存「${group.name}」${startDate}～${endDate} 的班表嗎？封存後不可修改。`)) return;
-  await window.schedulerApi.archiveSchedule(group.id, startDate, endDate);
+  const counts = await window.schedulerApi.previewScheduleImpact(group.id, startDate, endDate);
+  if (!await confirmAction(`確定封存「${group.name}」${startDate}～${endDate} 的班表嗎？共 ${counts.memberCount} 人、${counts.entryCount} 筆，封存後不可修改。`)) return;
+  await window.schedulerApi.archiveSchedule(group.id, startDate, endDate, counts);
   groupFeatureState.archiveRanges = await window.schedulerApi.getScheduleArchiveRanges();
   scheduleUndoStack = [];
   scheduleRedoStack = [];
@@ -773,7 +775,6 @@ async function saveMember(mode) {
   if (!payload.groupId) return reportValidationError("請選擇所屬群組");
   if (!payload.deptId) return reportValidationError("請選擇所屬單位");
   try {
-    if (previousMember && previousMember.groupId !== payload.groupId) await window.schedulerApi.validateMemberGroupChange(previousMember.code, payload.groupId);
     await window.schedulerApi.syncMemberProfile(payload, previousMember?.code || "");
     await reloadGroupApplicationState();
     await window.fyhI18n?.refreshLabels?.();

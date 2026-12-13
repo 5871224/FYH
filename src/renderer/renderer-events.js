@@ -25,6 +25,7 @@ function bindEvents() {
     return;
   }
   eventsBound = true;
+  bindGroupFeatureEvents();
   bindStaticToolbarEvents();
   bindScheduleViewportEvents();
   bindScheduleFilterEvents();

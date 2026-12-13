@@ -1,5 +1,5 @@
 import { withSupabase } from "npm:@supabase/server@^1";
-import { hasAnyGroupPermission, isProfileEffective, positiveInteger, taipeiDateString, taipeiTimeString } from "../_shared/runtime.ts";
+import { hasGroupPermission, isUuid, isProfileEffective, positiveInteger, taipeiDateString, taipeiTimeString } from "../_shared/runtime.ts";
 
 
 
@@ -33,21 +33,23 @@ async function getGroup(ctx: any, groupId: string) {
   return result.data || null;
 }
 
-async function requireMealAdmin(ctx: any, profile: any) {
-  if (!await hasAnyGroupPermission(ctx, profile.id, "meal_admin")) {
+async function requireMealAdmin(ctx: any, profile: any, body: any) {
+  const groupId = String(body?.groupId || "");
+  if (!isUuid(groupId) || !await hasGroupPermission(ctx, profile.id, groupId, "meal_admin") || !await getGroup(ctx, groupId)) {
     throw new Error("沒有訂餐管理權限");
   }
+  return groupId;
 }
 
-async function getMealSettings(ctx: any) {
+async function getMealSettings(ctx: any, groupId: string) {
   const { data, error } = await ctx.supabaseAdmin
     .from("meal_settings")
     .select("*")
-    .eq("id", "default")
+    .eq("id", groupId)
     .maybeSingle();
   if (error) throw error;
   return {
-    id: "default",
+    id: groupId,
     daily_cutoff_time: data?.daily_cutoff_time || "10:30",
     company_subsidy: positiveInteger(data?.company_subsidy, 55),
     ...(data || {})
@@ -59,7 +61,7 @@ async function getTodayContext(ctx: any, profile: any) {
   const [{ data: attendance, error: attendanceError }, { data: orders, error: ordersError }, settings, group] = await Promise.all([
     ctx.supabaseAdmin.from("attendance_days").select("*").eq("user_id", profile.id).eq("work_date", orderDate).maybeSingle(),
     ctx.supabaseAdmin.from("meal_orders").select("*").eq("user_id", profile.id).eq("order_date", orderDate),
-    getMealSettings(ctx),
+    getMealSettings(ctx, profile.group_id),
     getGroup(ctx, profile.group_id)
   ]);
   if (attendanceError) throw attendanceError;
@@ -68,7 +70,7 @@ async function getTodayContext(ctx: any, profile: any) {
   const orderedProductIds = [...new Set((orders || []).map((order: any) => order.product_id).filter(Boolean))];
   const productQuery = ctx.supabaseAdmin
     .from("meal_products")
-    .select("*")
+    .select("*").eq("group_id", profile.group_id)
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
   const { data: products, error: productsError } = orderedProductIds.length
@@ -158,22 +160,6 @@ function buildEffectiveItems(context: any, incoming: NormalizedMealItem[]) {
   return [...effective.values()];
 }
 
-async function stampMealGroup(ctx: any, profile: any, context: any) {
-  if (!context.group?.id) return;
-  const [ordersResult, attendanceResult] = await Promise.all([
-    ctx.supabaseAdmin.from("meal_orders").update({
-      group_id: context.group.id,
-      group_name_snapshot: context.group.name
-    }).eq("user_id", profile.id).eq("order_date", context.orderDate),
-    ctx.supabaseAdmin.from("attendance_days").update({
-      group_id: context.group.id,
-      group_name_snapshot: context.group.name
-    }).eq("user_id", profile.id).eq("work_date", context.orderDate)
-  ]);
-  if (ordersResult.error) throw ordersResult.error;
-  if (attendanceResult.error) throw attendanceResult.error;
-}
-
 async function saveOrder(ctx: any, body: any) {
   const profile = await getProfile(ctx);
   const context = await getTodayContext(ctx, profile);
@@ -194,17 +180,16 @@ async function saveOrder(ctx: any, body: any) {
     p_items: items,
     p_note: ""
   });
-  if (error) throw error;
-  await stampMealGroup(ctx, profile, context);
+  if (error) throw new Error(error.message);
   return todayStatus(ctx);
 }
 
-async function adminSettings(ctx: any) {
+async function adminSettings(ctx: any, body: any) {
   const profile = await getProfile(ctx);
-  await requireMealAdmin(ctx, profile);
+  const groupId = await requireMealAdmin(ctx, profile, body);
   const [settings, productsResult] = await Promise.all([
-    getMealSettings(ctx),
-    ctx.supabaseAdmin.from("meal_products").select("*").order("sort_order", { ascending: true }).order("name", { ascending: true })
+    getMealSettings(ctx, groupId),
+    ctx.supabaseAdmin.from("meal_products").select("*").eq("group_id", groupId).order("sort_order", { ascending: true }).order("name", { ascending: true })
   ]);
   if (productsResult.error) throw productsResult.error;
   return { ok: true, settings, products: productsResult.data || [] };
@@ -212,7 +197,7 @@ async function adminSettings(ctx: any) {
 
 async function saveAdminSettings(ctx: any, body: any) {
   const profile = await getProfile(ctx);
-  await requireMealAdmin(ctx, profile);
+  const groupId = await requireMealAdmin(ctx, profile, body);
   const companySubsidy = Number(body?.companySubsidy);
   if (!Number.isInteger(companySubsidy) || companySubsidy <= 0) {
     throw new Error("公司補助只能輸入正整數");
@@ -221,22 +206,22 @@ async function saveAdminSettings(ctx: any, body: any) {
     p_products: Array.isArray(body?.products) ? body.products : [],
     p_daily_cutoff_time: String(body?.dailyCutoffTime || "").slice(0, 5),
     p_company_subsidy: companySubsidy,
-    p_operator_user_id: profile.id
+    p_group_id: groupId, p_operator_user_id: profile.id
   });
-  if (error) throw error;
+  if (error) throw new Error(error.message);
   return { ok: true, result: data };
 }
 
 async function deleteAdminProduct(ctx: any, body: any) {
   const profile = await getProfile(ctx);
-  await requireMealAdmin(ctx, profile);
+  const groupId = await requireMealAdmin(ctx, profile, body);
   const productId = String(body?.productId || "").trim();
   if (!productId) throw new Error("缺少品項ID");
   const { data, error } = await ctx.supabaseAdmin.rpc("delete_meal_product_v2", {
     p_product_id: productId,
-    p_operator_user_id: profile.id
+    p_group_id: groupId, p_operator_user_id: profile.id
   });
-  if (error) throw error;
+  if (error) throw new Error(error.message);
   return { ok: true, result: data };
 }
 
@@ -247,7 +232,7 @@ export default {
       const body = await req.json();
       if (body?.action === "today_status") return Response.json(await todayStatus(ctx));
       if (body?.action === "save") return Response.json(await saveOrder(ctx, body));
-      if (body?.action === "admin_settings") return Response.json(await adminSettings(ctx));
+      if (body?.action === "admin_settings") return Response.json(await adminSettings(ctx, body));
       if (body?.action === "save_admin_settings") return Response.json(await saveAdminSettings(ctx, body));
       if (body?.action === "delete_admin_product") return Response.json(await deleteAdminProduct(ctx, body));
       return Response.json({ message: "不支援的訂餐操作" }, { status: 400 });

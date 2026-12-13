@@ -202,20 +202,22 @@ async function loadMealReport(shouldRender = true) {
   if (shouldRender) renderAll();
 }
 
-async function loadMealAdminSettings(shouldRender = true) {
-  if (!hasAnyGroupPermission("meal_admin")) return;
-  recordsState = {
-    ...recordsState,
-    mealAdmin: { ...recordsState.mealAdmin, loading: true, error: "" }
-  };
+async function loadMealAdminSettings(shouldRender = true, selectedId = recordsState.mealAdmin.groupId) {
+  const groups = getAllGroups().filter((group) => hasGroupPermission(group.id, "meal_admin"));
+  const groupId = groups.find((group) => group.id === selectedId)?.id || groups[0]?.id;
+  if (!groupId) return;
+  const pending = { loading: true, groupId, products: [], error: "" };
+  recordsState.mealAdmin = pending;
   if (shouldRender) renderAll();
   try {
-    const result = await window.schedulerApi.getMealAdminSettings();
+    const result = await window.schedulerApi.getMealAdminSettings(groupId);
+    if (recordsState.mealAdmin !== pending) return;
     recordsState = {
       ...recordsState,
-      mealAdmin: { loading: false, products: result.products || [], settings: result.settings || { daily_cutoff_time: "10:30" }, error: "" }
+      mealAdmin: { groupId, loading: false, products: result.products || [], settings: result.settings || { daily_cutoff_time: "10:30" }, error: "" }
     };
   } catch (error) {
+    if (recordsState.mealAdmin !== pending) return;
     recordsState = {
       ...recordsState,
       mealAdmin: { ...recordsState.mealAdmin, loading: false, error: error.message || "讀取訂餐設定失敗" }

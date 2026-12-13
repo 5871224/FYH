@@ -114,19 +114,6 @@ async function bundle(ctx: any) {
   };
 }
 
-async function countEffectiveSettingsAccounts(ctx: any, excludingRoleId = "") {
-  const roleResult = await ctx.supabaseAdmin.from("access_roles").select("id,common_permissions");
-  if (roleResult.error) throw roleResult.error;
-  const roleIds = (roleResult.data || [])
-    .filter((role: any) => role.id !== excludingRoleId && (role.common_permissions || []).includes(SETTINGS_PERMISSION))
-    .map((role: any) => role.id);
-  if (!roleIds.length) return 0;
-  const employeeResult = await ctx.supabaseAdmin.from("set_employee")
-    .select("id,access_role_id,hire_date,leave_date,deleted_at").in("access_role_id", roleIds).is("deleted_at", null);
-  if (employeeResult.error) throw employeeResult.error;
-  return (employeeResult.data || []).filter((profile: any) => isProfileEffective(profile)).length;
-}
-
 async function assertSettings(actor: any) {
   if (!(actor.role.common_permissions || []).includes(SETTINGS_PERMISSION)) throw new Error("沒有設定權限");
 }
@@ -142,44 +129,14 @@ async function saveRole(ctx: any, actor: any, body: any) {
   const commonPermissions = uniqueAllowed(input.commonPermissions, COMMON_PERMISSIONS);
   const groupPermissions = normalizeGroupRows(input.groupPermissions);
 
-  const groupIds = groupPermissions.map((row) => row.groupId);
-  if (groupIds.length) {
-    const groupResult = await ctx.supabaseAdmin.from("schedule_groups").select("id").in("id", groupIds).is("deleted_at", null);
-    if (groupResult.error) throw groupResult.error;
-    const valid = new Set((groupResult.data || []).map((row: any) => row.id));
-    if (groupIds.some((groupId) => !valid.has(groupId))) throw new Error("群組權限包含不存在的群組");
-  }
-
-  const existingResult = await ctx.supabaseAdmin.from("access_roles")
-    .select("id,code,name,common_permissions,is_system,sort_order").eq("id", id).maybeSingle();
-  if (existingResult.error) throw existingResult.error;
-  const existing = existingResult.data || null;
-  if (existing && (existing.common_permissions || []).includes(SETTINGS_PERMISSION)
-      && !commonPermissions.includes(SETTINGS_PERMISSION)) {
-    const usersResult = await ctx.supabaseAdmin.from("set_employee")
-      .select("id,hire_date,leave_date,deleted_at").eq("access_role_id", id).is("deleted_at", null);
-    if (usersResult.error) throw usersResult.error;
-    const hasEffectiveUser = (usersResult.data || []).some((profile: any) => isProfileEffective(profile));
-    if (hasEffectiveUser && await countEffectiveSettingsAccounts(ctx, id) === 0) {
-      throw new Error("系統必須保留至少一個有效的權限管理帳號");
-    }
-  }
-
-  const code = existing?.code || `role-${id.replaceAll("-", "")}`;
-  const sortOrder = Number.isFinite(Number(input.sortOrder)) ? Number(input.sortOrder) : Number(existing?.sort_order ?? 1000000);
-  const upsertResult = await ctx.supabaseAdmin.from("access_roles").upsert({
-    id, code, name, name_vi: nameVi || null, common_permissions: commonPermissions,
-    is_system: Boolean(existing?.is_system), sort_order: sortOrder, updated_at: new Date().toISOString()
-  }).select("id,code,name,name_vi,common_permissions,is_system,sort_order").single();
-  if (upsertResult.error) throw upsertResult.error;
-
-  const replaceResult = await ctx.supabaseAdmin.rpc("replace_access_role_group_permissions_v1", {
-    p_role_id: id,
-    p_rows: groupPermissions
+  const result = await ctx.supabaseAdmin.rpc("save_access_role_atomic_v1", {
+    p_actor_id: actor.profile.id, p_role_id: id, p_name: name, p_name_vi: nameVi,
+    p_common_permissions: commonPermissions, p_rows: groupPermissions,
+    p_sort_order: Number.isSafeInteger(Number(input.sortOrder)) ? Number(input.sortOrder) : null
   });
-  if (replaceResult.error) throw replaceResult.error;
-  const rows = await getGroupPermissionRows(ctx, [id]);
-  return { ok: true, role: roleDto(upsertResult.data, rows) };
+  if (result.error) throw new Error(result.error.message);
+  const rows = groupPermissions.map((row) => ({ role_id: id, group_id: row.groupId, permissions: row.permissions }));
+  return { ok: true, role: roleDto(result.data, rows) };
 }
 
 async function deleteRole(ctx: any, actor: any, body: any) {

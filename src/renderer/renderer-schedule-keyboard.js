@@ -282,10 +282,7 @@ async function handleScheduleGridKeydown(event) {
   }
   if (key === "delete" || key === "backspace") {
     event.preventDefault();
-    rememberScheduleUndoSnapshot();
-    if (!await clearSelectedScheduleCells()) {
-      discardLastScheduleUndoSnapshot();
-    }
+    await clearSelectedScheduleCells().catch(error => showInfoMessage(error.message));
     return;
   }
   if (!event.ctrlKey && !event.metaKey) {
@@ -301,18 +298,12 @@ async function handleScheduleGridKeydown(event) {
     if (!copyScheduleRangeToClipboard()) {
       return;
     }
-    rememberScheduleUndoSnapshot();
-    if (!await clearSelectedScheduleCells()) {
-      discardLastScheduleUndoSnapshot();
-    }
+    await clearSelectedScheduleCells().catch(error => showInfoMessage(error.message));
     return;
   }
   if (key === "v") {
     event.preventDefault();
-    rememberScheduleUndoSnapshot();
-    if (!await pasteScheduleClipboard()) {
-      discardLastScheduleUndoSnapshot();
-    }
+    await pasteScheduleClipboard().catch(error => showInfoMessage(error.message));
     return;
   }
 }

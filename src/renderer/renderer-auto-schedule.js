@@ -25,6 +25,11 @@ function buildAutoSchedulePreview(dates = getVisibleDates()) {
         return;
       }
       if (toDateObject(dateString)?.getDay() === normalizeRestWeekday(member.fixedRestWeekday)) {
+        if (hasAnyLeaveOnDate(scheduleMap, member.id, dateString)) {
+          const slot = scheduleMap[getScheduleKeyForDateString(member.id, dateString)];
+          if (slot?.leave !== regularLeave.id) preview.warnings.push(`${member.name} ${dateString} 已有假別，保留原假別及原因`);
+          return;
+        }
         const hadShift = hasAnyShiftOnDate(scheduleMap, member.id, dateString);
         const placed = markAutoLeave(scheduleMap, member, dateString, regularLeave, preview, hadShift ? "例假加班" : "固定例假");
         if (placed && hadShift) {
@@ -137,10 +142,13 @@ async function generateAutoSchedulePreviewFromModal() {
     reportValidationError(`自動排班需要先在假別設定新增：${missingLeaveLabels.join("、")}`);
     return;
   }
+  const loadingState = state;
+  const groupId = groupFeatureState.currentGroupId;
   try {
-    await loadScheduleConditions(groupFeatureState.currentGroupId, true);
+    await Promise.all([ensureVisibleScheduleLoaded({ startDate, endDate }), loadScheduleConditions(groupId, true)]);
+    if (state !== loadingState || groupFeatureState.currentGroupId !== groupId) return;
   } catch (error) {
-    reportValidationError(`讀取排班條件失敗：${error.message || error}`);
+    reportValidationError(`讀取班表或排班條件失敗：${error.message || error}`);
     return;
   }
   closeModal();

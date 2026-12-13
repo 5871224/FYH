@@ -4,6 +4,33 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 
+test("跨八週復原只送出原編輯格，預覽被拒絕時保留原狀", async () => {
+  const { context: c, shift } = createHarness();
+  const writes = [];
+  for (const name of ["persistence", "schedule-interaction"]) {
+    vm.runInContext(fs.readFileSync(path.join(__dirname, "../src/renderer/renderer-" + name + ".js"), "utf8"), c);
+  }
+  Object.assign(c, {
+    SCHEDULE_HISTORY_LIMIT: 20, scheduleUndoStack: [], scheduleRedoStack: [],
+    canEditSchedule: () => true, renderTable() {}, syncScheduleRangeSelectionUi() {}, forceSave: async () => true
+  });
+  c.window.schedulerApi.saveScheduleCells = async rows => writes.push(...rows);
+  const key = c.getScheduleKeyForDateString("store", "2026-10-02");
+  const preview = { [key]: { shift: "store-shift" } };
+  await c.applySchedulePreviewSlots(preview);
+  await c.changeSchedulePeriodWeeks(8);
+  writes.length = 0;
+  await c.undoSchedule();
+  assert.deepEqual(writes.map(row => [row.dateString, row.deleteEntry]), [["2026-10-02", true]]);
+  assert.equal(shift("store", "2026-11-26"), "store-shift");
+  c.autoSchedulePreview = { slots: preview };
+  c.window.schedulerApi.saveScheduleCells = async () => { throw new Error("rejected"); };
+  await assert.rejects(c.applySchedulePreviewSlots(preview), /rejected/);
+  assert.equal(c.state.schedule[key], undefined);
+  assert.equal(c.autoSchedulePreview.slots, preview);
+  assert.equal(c.scheduleRedoStack.length, 1);
+});
+
 const source = [
   "renderer-date-utils.js",
   "renderer-state-normalization.js",

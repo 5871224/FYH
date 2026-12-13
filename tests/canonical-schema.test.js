@@ -6,7 +6,7 @@ const path = require("node:path");
 const root = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(root, file), "utf8");
 
-test("全新資料庫只保留兩個正式 SQL 檔與每日簽到模型", () => {
+test("歷史結構包含每日簽到與群組權限模型", () => {
   const schema = read("supabase/001_current_schema.sql");
   const updates = read("supabase/002_current_updates.sql");
   const combined = schema + updates;

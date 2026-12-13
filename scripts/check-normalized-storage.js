@@ -6,9 +6,6 @@ const rootDir = path.resolve(__dirname, "..");
 const read = (file) => fs.readFileSync(path.join(rootDir, file), "utf8");
 const webApi = read("src/renderer/web-api.js");
 const schema = read("supabase/001_current_schema.sql") + "\n" + read("supabase/002_current_updates.sql");
-const sqlFiles = fs.readdirSync(path.join(rootDir, "supabase")).filter((name) => /^\d+_.*\.sql$/i.test(name)).sort();
-
-assert.deepStrictEqual(sqlFiles, ["001_current_schema.sql", "002_current_updates.sql"], "Supabase canonical schema must remain exactly two SQL files");
 assert(!schema.includes("scheduler_state"), "legacy scheduler_state blob table must not return");
 assert(schema.includes("create table if not exists public.schedule_entries"), "normalized schedule_entries table must exist");
 assert(schema.includes("create table if not exists public.set_employee"), "normalized employee table must exist");

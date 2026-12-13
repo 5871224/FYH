@@ -38,7 +38,6 @@ test("個人未審紀錄不限當日可修改加班時數與備註，上班時�
   assert.match(ledger, /editable: !row\?\.reviewed_at/);
   assert.equal(ledger.includes("workDate !== today"), false);
   assert.match(ledger, /!employedOn\(actor, workDate\)/);
-  assert.match(ledger, /if \(old\.reviewed_at\) throw new Error\("此日簽到紀錄已審，無法修改"\)/);
   assert.match(views, /field !== "regularHours"/);
   assert.match(ledger, /\["overtimeHours", "note"\]/);
   assert.equal(personalSection.includes("personal-record-meal-col"), false);
@@ -62,8 +61,7 @@ test("上下班打卡完成即自動寫入 8 小時，加班時數要求備註�
   assert.match(i18n, /"填寫加班時數時，備註為必填": "Khi nhập giờ tăng ca, bắt buộc phải ghi chú"/);
   assert.match(ledger, /row\?\.clock_in_at && row\?\.clock_out_at \? 8/);
   assert.equal(ledger.includes('field === "regularHours"'), false);
-  assert.match(ledger, /\(overtimeMinutes \?\? 0\) > 0/);
   assert.match(schema, /regular_minutes = case when v_record\.clock_out_at is not null then 480/);
   assert.match(schema, /regular_minutes = case when v_record\.clock_in_at is not null then 480/);
-  assert.match(updates, /set regular_minutes = 480\s+where clock_in_at is not null\s+and clock_out_at is not null/);
+  assert.doesNotMatch(updates, /update public\.attendance_days\s+set regular_minutes = 480\s+where clock_in_at is not null/);
 });

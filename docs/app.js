@@ -1204,11 +1204,15 @@
         employeeName: row.employeeName || "",
         employeeCode: row.employeeCode || "",
         dates: new Set(),
+        subsidy: 0,
         amount: 0
       };
       const quantity = Number(row.quantity || 0);
       const amount = Number(row.amount ?? (quantity * Number(row.unitPrice || 0))) || 0;
-      if (quantity > 0 && row.date) current.dates.add(row.date);
+      if (quantity > 0 && row.date && !current.dates.has(row.date)) {
+        current.dates.add(row.date);
+        current.subsidy += Number(row.companySubsidy || companySubsidy);
+      }
       current.amount += amount;
       if (!current.employeeName && row.employeeName) current.employeeName = row.employeeName;
       if (!current.employeeCode && row.employeeCode) current.employeeCode = row.employeeCode;
@@ -1217,7 +1221,7 @@
     return [...employees.values()].map((row) => ({
       employeeName: row.employeeName,
       employeeCode: row.employeeCode,
-      lunchAmount: row.amount - row.dates.size * companySubsidy,
+      lunchAmount: row.amount - row.subsidy,
       lunchCount: row.dates.size
     })).sort((a, b) => (
       String(a.employeeName).localeCompare(String(b.employeeName), "zh-Hant")
@@ -1608,8 +1612,6 @@
   let currentSession = null;
   let currentProfile = null;
   // A single in-memory snapshot makes page navigation independent from network latency.
-  const reviewListCache = new Map();
-  const REVIEW_CACHE_TTL_MS = 5 * 60 * 1000;
 
       function compactExportDate(value) {
     return String(value || "").replace(/[^0-9]/g, "").slice(0, 8);
@@ -1764,7 +1766,6 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
       clearTimeout(sessionIdleTimer);
       sessionIdleTimer = null;
     }
-    reviewListCache.clear();
     localStorage.removeItem(sessionStorageKey);
     sessionStorage.removeItem(sessionStorageKey);
   }
@@ -1869,7 +1870,7 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
       })
     });
     if (!response.ok) {
-      throw new Error(await readError(response));
+      throw Object.assign(new Error(await readError(response)), { status: response.status });
     }
     if (response.status === 204) {
       return null;
@@ -2363,42 +2364,14 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
   async function savePersonalAttendanceDay(payload = {}) {
     ensureSignedIn();
     const result = await requestFunction("attendance-ledger", { action: "personal_save", ...payload });
-    reviewListCache.clear();
     return result;
   }
 
   async function getAttendanceReviewList(filters = {}) {
     ensureSignedIn();
-    const key = JSON.stringify([
-      currentSession?.user?.id || "", filters.fromDate || "", filters.toDate || "",
-      filters.groupId || "", filters.memberId || "", filters.issueType || "",
-      filters.status || "unreviewed"
-    ]);
-    let cached = reviewListCache.get(key);
-    if (!cached || Date.now() - cached.fetchedAt >= REVIEW_CACHE_TTL_MS) {
-      const request = requestFunction(
-        "attendance-review-groups",
-        { action: "review_list", ...filters, page: 1, includeAllRows: true },
-        { retryTransientOnce: true }
-      );
-      cached = { fetchedAt: Date.now(), request };
-      reviewListCache.clear();
-      reviewListCache.set(key, cached);
-      request.catch(() => { if (reviewListCache.get(key) === cached) reviewListCache.delete(key); });
-    }
-    const result = await cached.request;
-    const rows = Array.isArray(result.rows) ? result.rows : [];
-    const sortDirection = filters.sortDirection === "asc" ? "asc" : "desc";
-    const sorted = [...rows].sort((a, b) => {
-      const dateCompare = sortDirection === "asc"
-        ? String(a.work_date).localeCompare(String(b.work_date))
-        : String(b.work_date).localeCompare(String(a.work_date));
-      return dateCompare || String(a.employee_code).localeCompare(String(b.employee_code));
-    });
-    const pageSize = 50;
-    const pages = Math.max(1, Math.ceil(sorted.length / pageSize));
-    const page = Math.min(pages, Math.max(1, Math.trunc(Number(filters.page) || 1)));
-    return { ...result, rows: sorted.slice((page - 1) * pageSize, page * pageSize), total: sorted.length, page, pageSize };
+    return requestFunction("attendance-review-groups", {
+      ...filters, action: "review_list", includeAllRows: filters.includeAllRows === true
+    }, { retryTransientOnce: true });
   }
 
   async function saveAttendanceCommonNotes(payload = {}) {
@@ -2409,14 +2382,12 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
   async function saveAttendanceReviewRecord(payload = {}) {
     ensureSignedIn();
     const result = await requestFunction("attendance-review-groups", { action: "review_save", ...payload });
-    reviewListCache.clear();
     return result;
   }
 
   async function setAttendanceReviewed(payload = {}) {
     ensureSignedIn();
     const result = await requestFunction("attendance-review-groups", { action: "review_set", ...payload });
-    reviewListCache.clear();
     return result;
   }
 
@@ -2455,27 +2426,27 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
     return requestFunction("meal-cancel-v2", {});
   }
 
-  async function getMealAdminSettings() {
+  async function getMealAdminSettings(groupId) {
     ensureSignedIn();
     return requestFunction("meal-order", {
-      action: "admin_settings"
+      action: "admin_settings", groupId
     });
   }
 
   async function saveMealAdminSettings(payload = {}) {
     ensureSignedIn();
     return requestFunction("meal-order", {
-      action: "save_admin_settings",
+      action: "save_admin_settings", groupId: payload.groupId,
       products: Array.isArray(payload.products) ? payload.products : [],
       dailyCutoffTime: payload.dailyCutoffTime || "10:30",
       companySubsidy: Number(payload.companySubsidy)
     });
   }
 
-  async function deleteMealProduct(productId) {
+  async function deleteMealProduct(productId, groupId) {
     ensureSignedIn();
     return requestFunction("meal-order", {
-      action: "delete_admin_product",
+      action: "delete_admin_product", groupId,
       productId: String(productId || "")
     });
   }
@@ -2519,17 +2490,18 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
 
     
   
-  async function loadScheduleExportRows(startDate, endDate) {
+  async function loadScheduleExportRows(startDate, endDate, groupId = null) {
     ensureSignedIn();
     const normalizedStart = nullableDate(startDate);
     const normalizedEnd = nullableDate(endDate);
     if (!normalizedStart || !normalizedEnd || normalizedStart > normalizedEnd) {
       throw new Error("匯出日期範圍不正確");
     }
-    return callRpc("get_schedule_export_rows_v2", {
+    return callRpcAllRows("get_schedule_export_rows_v2", {
+      p_group_id: groupId,
       p_start_date: normalizedStart,
       p_end_date: normalizedEnd
-    }, { auth: true }) || [];
+    });
   }
 
   function mapShiftRows(rows = []) {
@@ -2805,7 +2777,22 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
     async function saveScheduleEntryRows(rows) {
     const entries = (Array.isArray(rows) ? rows : []).filter((row) => row?.member_id && row?.work_date);
     if (!entries.length) return [];
-    return callRpc("save_schedule_entries_v3", { entries }) || [];
+    const session = currentSession;
+    try {
+      return await callRpc("save_schedule_entries_v3", { entries }) || [];
+    } catch (error) {
+      if (session !== currentSession || !(error instanceof TypeError || error instanceof SyntaxError || error.status >= 500)) throw error;
+      // 斷線時可能已提交。重讀受影響的日期並比對，不自動重送寫入。
+      const dates = entries.map(row => row.work_date).sort();
+      const expected = mapScheduleRows(entries);
+      const loaded = await loadScheduleEntries({ startDate: dates[0], endDate: dates.at(-1) })
+        .catch(() => { throw new Error("連線中斷，儲存結果未確認，請重新載入班表"); });
+      if (session !== currentSession || entries.some(row => {
+        const key = makeScheduleKey(row.member_id, row.work_date);
+        return JSON.stringify(expected[key]) !== JSON.stringify(loaded.schedule[key]);
+      })) throw new Error("班表寫入結果與預期不符，請重新載入確認");
+      return entries.filter(row => !row.delete_entry);
+    }
   }
 
 
@@ -2922,10 +2909,13 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
   async function getScheduleArchiveRanges() { return callRpc("get_schedule_archive_ranges_v1", {}) || []; }
   async function saveScheduleGroup(group) {
     const result = await callRpc("save_schedule_group_v1", { p_group: group });
-    await saveVietnameseLabel("group", result?.group?.id || group?.id, group?.nameVi || "");
+    if (Object.hasOwn(group, "nameVi")) await saveVietnameseLabel("group", result?.group?.id || group?.id, group?.nameVi || "");
     return result;
   }
-  async function deleteScheduleGroup(groupId, confirmName) { return callRpc("delete_schedule_group_v1", { p_group_id: groupId, p_confirm_name: confirmName }); }
+  async function previewScheduleImpact(groupId, startDate = null, endDate = null) {
+    return callRpc("preview_schedule_impact_v1", { p_group_id: groupId, p_start_date: startDate, p_end_date: endDate });
+  }
+  async function deleteScheduleGroup(groupId, confirmName, expected) { return callRpc("delete_schedule_group_v1", { p_group_id: groupId, p_confirm_name: confirmName, p_expected: expected }); }
   async function reorderScheduleGroups(groupIds) { return callRpc("reorder_schedule_groups_v1", { p_group_ids: groupIds }); }
   async function saveAccessRole(role) {
     return requestFunction("access-control", { action: "saveRole", role });
@@ -2937,9 +2927,8 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
     return requestFunction("access-control", { action: "reorderRoles", roleIds });
   }
 
-  async function validateMemberGroupChange(employeeCode, groupId) { return callRpc("validate_member_group_change_v1", { p_employee_code: employeeCode, p_new_group_id: groupId }); }
   async function getScheduleArchives(groupId = null) { return callRpc("get_schedule_archives_v1", { p_group_id: groupId }); }
-  async function archiveSchedule(groupId, startDate, endDate) { return callRpc("archive_schedule_v1", { p_group_id: groupId, p_start_date: startDate, p_end_date: endDate }); }
+  async function archiveSchedule(groupId, startDate, endDate, expected) { return callRpc("archive_schedule_v1", { p_group_id: groupId, p_expected: expected, p_start_date: startDate, p_end_date: endDate }); }
   async function unarchiveSchedule(archiveId) { return callRpc("unarchive_schedule_v1", { p_archive_id: archiveId }); }
   async function getScheduleArchiveDetail(archiveId) { return callRpc("get_schedule_archive_detail_v1", { p_archive_id: archiveId }); }
 
@@ -3270,12 +3259,12 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
     deleteScheduleCondition,
     getScheduleArchiveRanges,
     saveScheduleGroup,
+    previewScheduleImpact,
     deleteScheduleGroup,
     reorderScheduleGroups,
     saveAccessRole,
     deleteAccessRole,
     reorderAccessRoles,
-    validateMemberGroupChange,
     getScheduleArchives,
     archiveSchedule,
     unarchiveSchedule,
@@ -4291,6 +4280,16 @@ function createMealOrderState() {
 
 function resetLoadedUserRuntimeState() {
   scheduleEditEnabled = false;
+  scheduleUndoStack = [];
+  scheduleRedoStack = [];
+  scheduleClipboard = null;
+  scheduleRangeSelection = null;
+  scheduleDragSelecting = false;
+  scheduleHeaderDragSelection = null;
+  scheduleSuppressNextCellClick = false;
+  scheduleHistoryBusy = false;
+  autoSchedulePreview = null;
+  mealPageTab = "order";
   currentMember = null;
   attendanceState = createAttendanceState();
   mealOrderState = createMealOrderState();
@@ -5030,7 +5029,7 @@ function formatSchedulerError(error, fallback = "操作失敗") {
     message.includes("Could not find the 'overtime_end_time' column of 'schedule_entries'") ||
     message.includes("Could not find the 'overtime_start_time' column of 'schedule_entries'")
   ) {
-    return "加班資料庫尚未套用新版欄位，請先確認 supabase/001_current_schema.sql 與 002_current_updates.sql 已套用。";
+    return "加班資料庫尚未套用新版欄位，請確認待套用的資料庫增量更新。";
   }
   return message || fallback;
 }
@@ -5749,57 +5748,10 @@ function serializeScheduleSlotForClipboard(slot) {
   };
 }
 
-async function applyClipboardSlotToScheduleCell(memberId, dateString, clipboardSlot) {
-  const member = state.members.find((item) => item.id === memberId);
-  if (!member || !isMemberActiveOnDateString(member, dateString)) {
-    return false;
-  }
-  const slot = ensureScheduleSlot(memberId, dateString);
-  if (!slot) {
-    return false;
-  }
-  const nextShiftId = clipboardSlot?.shift || null;
-  slot.shift = nextShiftId;
-  slot.leave = clipboardSlot?.leave || null;
-  if (clipboardSlot?.leaveMeta) {
-    slot.leaveMeta = { ...clipboardSlot.leaveMeta };
-  } else {
-    delete slot.leaveMeta;
-  }
-  slot.overtime = clipboardSlot?.overtime || null;
-  if (clipboardSlot?.overtimeMeta) {
-    slot.overtimeMeta = { ...clipboardSlot.overtimeMeta };
-  } else {
-    delete slot.overtimeMeta;
-  }
-  return true;
-}
-
-async function clearScheduleCellEditableParts(memberId, dateString) {
-  return applyClipboardSlotToScheduleCell(memberId, dateString, {
-    shift: null,
-    leave: null,
-    leaveMeta: null,
-    overtime: null,
-    overtimeMeta: null
-  });
-}
-
-function pushScheduleUndoSnapshot(snapshot = state.schedule || {}) {
-  scheduleUndoStack.push(deepClone(snapshot));
-  if (scheduleUndoStack.length > SCHEDULE_HISTORY_LIMIT) {
-    scheduleUndoStack.shift();
-  }
+function rememberScheduleUndoSnapshot(keys, previous = state.schedule) {
+  const before = Object.fromEntries(keys.map(key => [key, previous[key] || null]));
+  pushScheduleHistorySnapshot(scheduleUndoStack, before);
   scheduleRedoStack = [];
-  syncScheduleHistoryButtons();
-}
-
-function rememberScheduleUndoSnapshot() {
-  pushScheduleUndoSnapshot();
-}
-
-function discardLastScheduleUndoSnapshot() {
-  scheduleUndoStack.pop();
   syncScheduleHistoryButtons();
 }
 
@@ -5838,20 +5790,19 @@ function pushScheduleHistorySnapshot(stack, snapshot) {
   }
 }
 
-async function undoSchedule() {
-  if (scheduleHistoryBusy || !canEditSchedule() || !scheduleUndoStack.length) {
-    syncScheduleHistoryButtons();
-    return false;
-  }
+async function moveScheduleHistory(from, to, label) {
+  if (scheduleHistoryBusy || !canEditSchedule() || !from.length) return false;
   scheduleHistoryBusy = true;
-  const targetSnapshot = scheduleUndoStack.pop();
-  pushScheduleHistorySnapshot(scheduleRedoStack, state.schedule || {});
   syncScheduleHistoryButtons();
+  const snapshot = from.at(-1);
+  const reverse = Object.fromEntries(Object.keys(snapshot).map(key => [key, state.schedule[key] || null]));
   try {
-    await restoreScheduleSnapshot(targetSnapshot);
+    if (!await restoreScheduleSnapshot(snapshot)) return false;
+    from.pop();
+    pushScheduleHistorySnapshot(to, reverse);
     return true;
   } catch (error) {
-    showInfoMessage(`上一步失敗：${error.message || error}`);
+    showInfoMessage(`${label}失敗：${error.message || error}`);
     return false;
   } finally {
     scheduleHistoryBusy = false;
@@ -5859,25 +5810,12 @@ async function undoSchedule() {
   }
 }
 
+async function undoSchedule() {
+  return moveScheduleHistory(scheduleUndoStack, scheduleRedoStack, "上一步");
+}
+
 async function redoSchedule() {
-  if (scheduleHistoryBusy || !canEditSchedule() || !scheduleRedoStack.length) {
-    syncScheduleHistoryButtons();
-    return false;
-  }
-  scheduleHistoryBusy = true;
-  const targetSnapshot = scheduleRedoStack.pop();
-  pushScheduleHistorySnapshot(scheduleUndoStack, state.schedule || {});
-  syncScheduleHistoryButtons();
-  try {
-    await restoreScheduleSnapshot(targetSnapshot);
-    return true;
-  } catch (error) {
-    showInfoMessage(`下一步失敗：${error.message || error}`);
-    return false;
-  } finally {
-    scheduleHistoryBusy = false;
-    syncScheduleHistoryButtons();
-  }
+  return moveScheduleHistory(scheduleRedoStack, scheduleUndoStack, "下一步");
 }
 
 function bindScheduleHistoryControls() {
@@ -5955,15 +5893,13 @@ async function persistScheduleCell(memberId, dateString) {
   await persistScheduleCells([{ memberId, dateString }]);
 }
 
-async function persistScheduleCells(cells) {
+async function persistScheduleCells(cells, schedule = state.schedule) {
   const payloads = [];
   (Array.isArray(cells) ? cells : []).forEach(({ memberId, dateString }) => {
     const member = state.members.find((item) => item.id === memberId);
-    if (!member) {
-      return;
-    }
+    if (!member) throw new Error("人員資料已變更，請重新載入班表");
     const key = getScheduleKeyForDateString(memberId, dateString);
-    const slot = key ? state.schedule[key] || null : null;
+    const slot = key ? schedule[key] || null : null;
     payloads.push({
       memberId,
       memberCode: member.code || "",
@@ -5973,7 +5909,10 @@ async function persistScheduleCells(cells) {
     });
   });
   if (payloads.length) {
+    const owner = state;
+    const groupId = state.currentGroupId;
     await window.schedulerApi.saveScheduleCells(payloads);
+    if (state !== owner || state.currentGroupId !== groupId) throw new Error("班表已切換，請重新載入確認");
   }
 }
 
@@ -5984,14 +5923,14 @@ async function applySchedulePreviewSlots(previewSlots) {
     renderAll();
     return 0;
   }
-  rememberScheduleUndoSnapshot();
+  await persistScheduleCells(changedCells, previewSlots);
+  rememberScheduleUndoSnapshot(Object.keys(previewSlots));
   Object.entries(previewSlots).forEach(([key, slot]) => {
     state.schedule[key] = deepClone(slot);
   });
   autoSchedulePreview = null;
   pruneEmptySchedule();
   renderAll();
-  await persistScheduleCells(changedCells);
   return changedCells.length;
 }
 
@@ -6008,12 +5947,14 @@ async function finishScheduleCellMutationWithUndo(memberId, dateString, previous
     return false;
   }
   const key = getScheduleKeyForDateString(memberId, dateString);
-  pushScheduleUndoSnapshot(previousSchedule);
+  const owner = state;
+  const groupId = state.currentGroupId;
   try {
     await finishScheduleCellMutation(memberId, dateString);
+    rememberScheduleUndoSnapshot([key], previousSchedule);
     return true;
   } catch (error) {
-    discardLastScheduleUndoSnapshot();
+    if (state !== owner || groupId !== state.currentGroupId) throw error;
     if (key && Object.prototype.hasOwnProperty.call(previousSchedule || {}, key)) {
       state.schedule[key] = deepClone(previousSchedule[key]);
     } else if (key) {
@@ -6043,93 +5984,49 @@ function copyScheduleRangeToClipboard() {
   return true;
 }
 
+async function applyScheduleClipboard(clipboard) {
+  const changes = {};
+  const single = !clipboard || (clipboard.rows === 1 && clipboard.cols === 1);
+  function addCell(cell, slot) {
+    if (!cell || cell.classList.contains("inactive-cell") || cell.dataset.readonly) return;
+    const { memberId, date } = cell.dataset;
+    const member = state.members.find(item => item.id === memberId);
+    if (!member || member.deleted || !isMemberActiveOnDateString(member, date) || isArchivedDate(date)) return;
+    const key = getScheduleKeyForDateString(memberId, date);
+    const next = slot?.shift || slot?.leave || slot?.overtime ? serializeScheduleSlotForClipboard(slot) : null;
+    if (key && JSON.stringify(state.schedule[key] || null) !== JSON.stringify(next)) changes[key] = next;
+  }
+  if (single) {
+    for (const cell of getSelectedScheduleCells()) addCell(cell, clipboard?.matrix[0]?.[0]);
+  } else {
+    const { row, col } = scheduleRangeSelection.anchor;
+    clipboard.matrix.forEach((line, y) => line.forEach((slot, x) => {
+      addCell(document.querySelector(`#mainTable .cell[data-row-index="${row + y}"][data-col-index="${col + x}"]`), slot);
+    }));
+  }
+  if (!Object.keys(changes).length) return false;
+  return restoreScheduleSnapshot(changes, true);
+}
+
 async function clearSelectedScheduleCells() {
-  const cells = getSelectedScheduleCells();
-  if (!cells.length) {
-    return false;
-  }
-  let changed = false;
-  const changedCells = [];
-  for (const cell of cells) {
-    const memberId = cell.dataset.memberId || "";
-    const dateString = cell.dataset.date || "";
-    const cellChanged = await clearScheduleCellEditableParts(memberId, dateString);
-    if (cellChanged) {
-      changedCells.push({ memberId, dateString });
-      changed = true;
-    }
-  }
-  if (changed) {
-    pruneEmptySchedule();
-    changedCells.forEach(({ memberId, dateString }) => renderScheduleCell(memberId, dateString));
-    syncScheduleRangeSelectionUi();
-    await persistScheduleCells(changedCells);
-  }
-  return changed;
+  return applyScheduleClipboard(null);
 }
 
 async function pasteScheduleClipboard() {
-  if (!scheduleClipboard || !scheduleRangeSelection) {
-    return false;
-  }
-  if (scheduleClipboard.rows === 1 && scheduleClipboard.cols === 1) {
-    const [clipboardSlot] = scheduleClipboard.matrix[0] || [];
-    let changed = false;
-    const changedCells = [];
-    for (const cell of getSelectedScheduleCells()) {
-      const memberId = cell.dataset.memberId || "";
-      const dateString = cell.dataset.date || "";
-      const cellChanged = await applyClipboardSlotToScheduleCell(memberId, dateString, clipboardSlot);
-      if (cellChanged) {
-        changedCells.push({ memberId, dateString });
-        changed = true;
-      }
-    }
-    if (changed) {
-      pruneEmptySchedule();
-      changedCells.forEach(({ memberId, dateString }) => renderScheduleCell(memberId, dateString));
-      syncScheduleRangeSelectionUi();
-      await persistScheduleCells(changedCells);
-    }
-    return changed;
-  }
-  let changed = false;
-  const changedCells = [];
-  for (let rowOffset = 0; rowOffset < scheduleClipboard.rows; rowOffset += 1) {
-    for (let colOffset = 0; colOffset < scheduleClipboard.cols; colOffset += 1) {
-      const row = scheduleRangeSelection.anchor.row + rowOffset;
-      const col = scheduleRangeSelection.anchor.col + colOffset;
-      const cell = document.querySelector(`#mainTable .cell[data-row-index="${row}"][data-col-index="${col}"]`);
-      if (!(cell instanceof HTMLElement) || cell.classList.contains("inactive-cell") || !cell.dataset.memberId || !cell.dataset.date) {
-        continue;
-      }
-      const cellChanged = await applyClipboardSlotToScheduleCell(cell.dataset.memberId, cell.dataset.date, scheduleClipboard.matrix[rowOffset][colOffset]);
-      if (cellChanged) {
-        changedCells.push({ memberId: cell.dataset.memberId, dateString: cell.dataset.date });
-        changed = true;
-      }
-    }
-  }
-  if (changed) {
-    pruneEmptySchedule();
-    changedCells.forEach(({ memberId, dateString }) => renderScheduleCell(memberId, dateString));
-    syncScheduleRangeSelectionUi();
-    await persistScheduleCells(changedCells);
-  }
-  return changed;
+  if (!scheduleClipboard || !scheduleRangeSelection) return false;
+  return applyScheduleClipboard(scheduleClipboard);
 }
 
-async function restoreScheduleSnapshot(snapshot) {
-  if (!snapshot) {
-    return false;
+async function restoreScheduleSnapshot(snapshot, remember = false) {
+  const keys = Object.keys(snapshot);
+  await persistScheduleCells(keys.map(parseScheduleKeyParts), snapshot);
+  if (remember) rememberScheduleUndoSnapshot(keys);
+  for (const key of keys) {
+    if (snapshot[key]) state.schedule[key] = deepClone(snapshot[key]);
+    else delete state.schedule[key];
   }
-  const previousSchedule = state.schedule || {};
-  state.schedule = deepClone(snapshot);
-  pruneEmptySchedule();
-  const changedCells = getChangedScheduleCells(previousSchedule, state.schedule);
   renderTable();
   syncScheduleRangeSelectionUi();
-  await persistScheduleCells(changedCells);
   return true;
 }
 
@@ -7095,6 +6992,11 @@ function buildAutoSchedulePreview(dates = getVisibleDates()) {
         return;
       }
       if (toDateObject(dateString)?.getDay() === normalizeRestWeekday(member.fixedRestWeekday)) {
+        if (hasAnyLeaveOnDate(scheduleMap, member.id, dateString)) {
+          const slot = scheduleMap[getScheduleKeyForDateString(member.id, dateString)];
+          if (slot?.leave !== regularLeave.id) preview.warnings.push(`${member.name} ${dateString} 已有假別，保留原假別及原因`);
+          return;
+        }
         const hadShift = hasAnyShiftOnDate(scheduleMap, member.id, dateString);
         const placed = markAutoLeave(scheduleMap, member, dateString, regularLeave, preview, hadShift ? "例假加班" : "固定例假");
         if (placed && hadShift) {
@@ -7207,10 +7109,13 @@ async function generateAutoSchedulePreviewFromModal() {
     reportValidationError(`自動排班需要先在假別設定新增：${missingLeaveLabels.join("、")}`);
     return;
   }
+  const loadingState = state;
+  const groupId = groupFeatureState.currentGroupId;
   try {
-    await loadScheduleConditions(groupFeatureState.currentGroupId, true);
+    await Promise.all([ensureVisibleScheduleLoaded({ startDate, endDate }), loadScheduleConditions(groupId, true)]);
+    if (state !== loadingState || groupFeatureState.currentGroupId !== groupId) return;
   } catch (error) {
-    reportValidationError(`讀取排班條件失敗：${error.message || error}`);
+    reportValidationError(`讀取班表或排班條件失敗：${error.message || error}`);
     return;
   }
   closeModal();
@@ -9958,9 +9863,10 @@ async function toggleScheduleGroup(groupId) {
 async function deleteScheduleGroup(groupId) {
   const group = getAllGroups().find((item) => item.id === groupId);
   if (!group) return;
-  const typed = window.prompt(`刪除「${group.name}」後，未封存班表、群組內單位、班別及目前歸屬設定將一併刪除。已封存班表保留。\n\n請輸入「${group.name}」確認刪除：`) || "";
+  const counts = await window.schedulerApi.previewScheduleImpact(group.id);
+  const typed = window.prompt(`刪除「${group.name}」將刪除未封存班表 ${counts.unarchivedSchedules} 筆、單位 ${counts.departments} 個、班別 ${counts.shifts} 個，並解除 ${counts.members} 人的群組歸屬。保留 ${counts.archives} 筆封存。\n\n請輸入「${group.name}」確認刪除：`) || "";
   if (typed !== group.name) return;
-  await window.schedulerApi.deleteScheduleGroup(group.id, typed);
+  await window.schedulerApi.deleteScheduleGroup(group.id, typed, counts);
   localStorage.removeItem("fyh.schedule.groupId");
   await reloadGroupApplicationState();
   openGroupSettings();
@@ -10158,8 +10064,9 @@ async function createScheduleArchive() {
   const startDate = document.getElementById("archiveStartDate")?.value || "";
   const endDate = document.getElementById("archiveEndDate")?.value || "";
   if (!group || !startDate || !endDate || startDate > endDate) { reportValidationError("封存日期範圍不正確"); return; }
-  if (!await confirmAction(`確定封存「${group.name}」${startDate}～${endDate} 的班表嗎？封存後不可修改。`)) return;
-  await window.schedulerApi.archiveSchedule(group.id, startDate, endDate);
+  const counts = await window.schedulerApi.previewScheduleImpact(group.id, startDate, endDate);
+  if (!await confirmAction(`確定封存「${group.name}」${startDate}～${endDate} 的班表嗎？共 ${counts.memberCount} 人、${counts.entryCount} 筆，封存後不可修改。`)) return;
+  await window.schedulerApi.archiveSchedule(group.id, startDate, endDate, counts);
   groupFeatureState.archiveRanges = await window.schedulerApi.getScheduleArchiveRanges();
   scheduleUndoStack = [];
   scheduleRedoStack = [];
@@ -10276,7 +10183,6 @@ async function saveMember(mode) {
   if (!payload.groupId) return reportValidationError("請選擇所屬群組");
   if (!payload.deptId) return reportValidationError("請選擇所屬單位");
   try {
-    if (previousMember && previousMember.groupId !== payload.groupId) await window.schedulerApi.validateMemberGroupChange(previousMember.code, payload.groupId);
     await window.schedulerApi.syncMemberProfile(payload, previousMember?.code || "");
     await reloadGroupApplicationState();
     await window.fyhI18n?.refreshLabels?.();
@@ -11155,7 +11061,8 @@ function renderHomeDashboard() {
     return;
   }
   const actorGroup = getActorGroup();
-  const showMeal = actorGroup?.mealEnabled && actorGroup?.status === "active";
+  const canOrder = actorGroup?.mealEnabled && actorGroup?.status === "active";
+  const showMeal = canOrder || hasAnyGroupPermission("meal_admin");
   homeCard.innerHTML = `
     <header class="home-topbar">
       <div class="home-brand-mark">
@@ -11191,7 +11098,7 @@ function renderHomeDashboard() {
       </button>
       ${showMeal ? `<button class="home-action-card" type="button" data-home-action="meal">
         <span class="home-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><ellipse cx="7" cy="5.5" rx="3" ry="4.25"></ellipse><path d="M7 9.7V21"></path></g><g transform="rotate(40 12 12)"><path d="M14 2v7c0 2 1.3 3 3 3s3-1 3-3V2M17 2v19"></path></g></svg></span>
-        <span class="home-action-title">訂餐</span>
+        <span class="home-action-title">${canOrder ? "訂餐" : "訂餐管理"}</span>
       </button>` : ""}
       <button class="home-action-card" type="button" data-home-action="records">
         <span class="home-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 6.5V12l4.5 2.7"></path></svg></span>
@@ -11217,6 +11124,7 @@ function renderMealPage() {
     return;
   }
   const canAdminMeal = hasAnyGroupPermission("meal_admin");
+  const canOrder = getActorGroup()?.mealEnabled && getActorGroup()?.status === "active";
   const status = mealOrderState.status;
   const products = status?.products || [];
   const showEmptyProducts = Boolean(status) && !mealOrderState.loading && products.length === 0;
@@ -11249,7 +11157,7 @@ function renderMealPage() {
     </div>
     ${canAdminMeal ? `
       <div class="meal-tabs" role="tablist" aria-label="訂餐頁分頁">
-        <button class="ghost-btn page-tab-btn ${mealPageTab === "order" ? "active" : ""}" type="button" role="tab" aria-selected="${mealPageTab === "order" ? "true" : "false"}" data-meal-tab="order">今日訂餐</button>
+        ${canOrder ? `<button class="ghost-btn page-tab-btn ${mealPageTab === "order" ? "active" : ""}" type="button" role="tab" aria-selected="${mealPageTab === "order" ? "true" : "false"}" data-meal-tab="order">今日訂餐</button>` : ""}
         <button class="ghost-btn page-tab-btn ${mealPageTab === "stats" ? "active" : ""}" type="button" role="tab" aria-selected="${mealPageTab === "stats" ? "true" : "false"}" data-meal-tab="stats">訂餐統計</button>
         <button class="ghost-btn page-tab-btn ${mealPageTab === "settings" ? "active" : ""}" type="button" role="tab" aria-selected="${mealPageTab === "settings" ? "true" : "false"}" data-meal-tab="settings">訂餐設定</button>
       </div>
@@ -11477,7 +11385,6 @@ function renderMealReportSection() {
     const pages = Math.max(1, Math.ceil(total / pageSize));
     const allDetails = Array.isArray(report.exportDetails) ? report.exportDetails : (report.details || []);
     const details = report.details || [];
-    const companySubsidy = Number(report.companySubsidy || 55);
     const withWarningNote = (row) => [row.note || "", row.clockDeletedWarning ? "上班打卡已刪除" : ""].filter(Boolean).join("；");
     const itemRows = Array.from(allDetails.reduce((map, row) => {
       const key = `${row.productName || ""}:${Number(row.unitPrice || 0)}`;
@@ -11634,6 +11541,11 @@ function renderMealSettingsSection() {
       <div class="meal-admin-toolbar meal-settings-toolbar">
         <div class="meal-toolbar-fields meal-settings-fields">
           <label class="meal-toolbar-field meal-settings-toolbar-label">
+            <span>群組</span>
+            <select data-meal-settings-group>${getAllGroups().filter((group) => hasGroupPermission(group.id, "meal_admin")).map((group) =>
+              `<option value="${escapeHtml(group.id)}" ${group.id === mealAdmin.groupId ? "selected" : ""}>${escapeHtml(group.name)}</option>`).join("")}</select>
+          </label>
+          <label class="meal-toolbar-field meal-settings-toolbar-label">
             <span>截止時間</span>
             <input type="time" value="${escapeHtml(String(mealAdmin.settings?.daily_cutoff_time || "10:30").slice(0, 5))}" data-meal-cutoff-time>
           </label>
@@ -11644,7 +11556,7 @@ function renderMealSettingsSection() {
         </div>
         <div class="meal-toolbar-actions">
           <button class="ghost-btn" type="button" data-add-meal-product="true">新增商品</button>
-          <button class="primary-btn" type="button" data-save-meal-settings="true">儲存設定</button>
+          <button class="primary-btn" type="button" data-save-meal-settings="true" ${mealAdmin.loading || mealAdmin.error ? "disabled" : ""}>儲存設定</button>
         </div>
       </div>
       ${mealAdmin.error ? `<div class="auth-error">${escapeHtml(mealAdmin.error)}</div>` : ""}
@@ -12177,10 +12089,7 @@ async function handleScheduleGridKeydown(event) {
   }
   if (key === "delete" || key === "backspace") {
     event.preventDefault();
-    rememberScheduleUndoSnapshot();
-    if (!await clearSelectedScheduleCells()) {
-      discardLastScheduleUndoSnapshot();
-    }
+    await clearSelectedScheduleCells().catch(error => showInfoMessage(error.message));
     return;
   }
   if (!event.ctrlKey && !event.metaKey) {
@@ -12196,18 +12105,12 @@ async function handleScheduleGridKeydown(event) {
     if (!copyScheduleRangeToClipboard()) {
       return;
     }
-    rememberScheduleUndoSnapshot();
-    if (!await clearSelectedScheduleCells()) {
-      discardLastScheduleUndoSnapshot();
-    }
+    await clearSelectedScheduleCells().catch(error => showInfoMessage(error.message));
     return;
   }
   if (key === "v") {
     event.preventDefault();
-    rememberScheduleUndoSnapshot();
-    if (!await pasteScheduleClipboard()) {
-      discardLastScheduleUndoSnapshot();
-    }
+    await pasteScheduleClipboard().catch(error => showInfoMessage(error.message));
     return;
   }
 }
@@ -12666,20 +12569,22 @@ async function loadMealReport(shouldRender = true) {
   if (shouldRender) renderAll();
 }
 
-async function loadMealAdminSettings(shouldRender = true) {
-  if (!hasAnyGroupPermission("meal_admin")) return;
-  recordsState = {
-    ...recordsState,
-    mealAdmin: { ...recordsState.mealAdmin, loading: true, error: "" }
-  };
+async function loadMealAdminSettings(shouldRender = true, selectedId = recordsState.mealAdmin.groupId) {
+  const groups = getAllGroups().filter((group) => hasGroupPermission(group.id, "meal_admin"));
+  const groupId = groups.find((group) => group.id === selectedId)?.id || groups[0]?.id;
+  if (!groupId) return;
+  const pending = { loading: true, groupId, products: [], error: "" };
+  recordsState.mealAdmin = pending;
   if (shouldRender) renderAll();
   try {
-    const result = await window.schedulerApi.getMealAdminSettings();
+    const result = await window.schedulerApi.getMealAdminSettings(groupId);
+    if (recordsState.mealAdmin !== pending) return;
     recordsState = {
       ...recordsState,
-      mealAdmin: { loading: false, products: result.products || [], settings: result.settings || { daily_cutoff_time: "10:30" }, error: "" }
+      mealAdmin: { groupId, loading: false, products: result.products || [], settings: result.settings || { daily_cutoff_time: "10:30" }, error: "" }
     };
   } catch (error) {
+    if (recordsState.mealAdmin !== pending) return;
     recordsState = {
       ...recordsState,
       mealAdmin: { ...recordsState.mealAdmin, loading: false, error: error.message || "讀取訂餐設定失敗" }
@@ -13028,6 +12933,10 @@ function bindRecordsEvents() {
       ensureRecordsState().personalFilters[target.dataset.personalRecordFilter] = target.value;
       recordsState.personalPage = 1;
       scheduleRecordsReload("personal", loadRecordsPage);
+      return;
+    }
+    if (target.dataset.mealSettingsGroup !== undefined) {
+      void loadMealAdminSettings(true, target.value);
       return;
     }
     if (target.dataset.mealReportFilter !== undefined) {
@@ -13602,7 +13511,8 @@ function applyAttendanceReviewSetResult(tokens, reviewed, result = {}) {
         : record)
     };
   }
-  return nextPage !== Number(review.page || 1);
+  return nextPage !== Number(review.page || 1)
+    || (movingOutOfCurrentFilter && nextRows.length < Math.min(pageSize, nextTotal - (nextPage - 1) * pageSize));
 }
 
 async function setAttendanceReviewed(token, reviewed) {
@@ -13725,7 +13635,7 @@ async function exportSpecialAttendance() {
   try {
     setSaveStatus("正在準備特殊出勤資料...", true);
     // 後端依群組權限篩選；匯出不受畫面分頁及審核狀態限制。
-    const first = await window.schedulerApi.getAttendanceReviewList({ ...filters, page: 1 });
+    const first = await window.schedulerApi.getAttendanceReviewList({ ...filters, page: 1, includeAllRows: true });
     const total = Math.max(0, Number(first.total || 0));
     const pageSize = Math.max(1, Number(first.pageSize || 50));
     const rows = Array.isArray(first.rows) ? [...first.rows] : [];
@@ -13844,7 +13754,7 @@ async function deleteMealProduct(button) {
     const confirmed = await confirmAction(`確定刪除「${productName}」嗎？已有訂餐記錄的品項不能刪除，只能取消啟用。`);
     if (!confirmed) return;
     try {
-      await window.schedulerApi.deleteMealProduct(productId);
+      await window.schedulerApi.deleteMealProduct(productId, recordsState.mealAdmin.groupId);
       await loadMealAdminSettings(false);
       renderAll();
       showInfoMessage("品項已刪除");
@@ -13862,6 +13772,7 @@ async function saveMealSettingsFromPage() {
     }
     try {
       await window.schedulerApi.saveMealAdminSettings({
+        groupId: recordsState.mealAdmin.groupId,
         dailyCutoffTime: document.querySelector("[data-meal-cutoff-time]")?.value || "10:30",
         companySubsidy: Number(rawSubsidy),
         products: readMealAdminProducts()
@@ -14012,7 +13923,7 @@ function ensureAttendanceReviewPrintStyles() {
 }
 
 async function loadAllAttendanceReviewPrintRows(filters) {
-  const first = await window.schedulerApi.getAttendanceReviewList({ ...filters, page: 1 });
+  const first = await window.schedulerApi.getAttendanceReviewList({ ...filters, page: 1, includeAllRows: true });
   const total = Math.max(0, Number(first.total || 0));
   const pageSize = Math.max(1, Number(first.pageSize || 50));
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -15996,7 +15907,10 @@ async function runPeriodExport(type) {
       : "目前沒有可匯出的加班資料";
   try {
     setSaveStatus("正在準備匯出資料...", true);
-    const exportRows = filterExportRowsToCurrentGroup(await window.schedulerApi.loadScheduleExportRows(startDate, endDate));
+    const groupId = groupFeatureState.currentGroupId;
+    const rows = await window.schedulerApi.loadScheduleExportRows(startDate, endDate, groupId);
+    if (groupId !== groupFeatureState.currentGroupId) throw new Error("群組已變更，請重新匯出");
+    const exportRows = filterExportRowsToCurrentGroup(rows);
     const result = await window.schedulerApi[method]({
       state,
       startDate,
@@ -16100,7 +16014,14 @@ function bindStaticToolbarEvents() {
     event.stopPropagation();
     toggleScheduleEditMode();
   });
-  bindClick("autoScheduleApplyButton", async () => await applyAutoSchedulePreview());
+  bindClick("autoScheduleApplyButton", async (event) => {
+    const button = event.currentTarget;
+    if (button.disabled) return;
+    button.disabled = true;
+    try { await applyAutoSchedulePreview(); }
+    catch (error) { showInfoMessage(`套用失敗：${error.message || error}`); }
+    finally { button.disabled = false; }
+  });
   bindClick("autoScheduleCancelButton", () => cancelAutoSchedulePreview());
   bindClick("prevPeriodButton", async () => changeSchedulePeriodWeeks(-8));
   bindClick("prevWeekButton", () => scrollScheduleByWeeks(-1));
@@ -16373,8 +16294,10 @@ function bindDelegatedClickEvents() {
       }
       if (target.dataset.homeAction === "meal") {
         appView = "meal";
-        mealPageTab = "order";
-        await loadTodayMealOrder();
+        const group = getActorGroup();
+        mealPageTab = group?.mealEnabled && group.status === "active" ? "order" : "stats";
+        if (mealPageTab === "stats") await loadMealReport();
+        else await loadTodayMealOrder();
         return;
       }
       if (target.dataset.homeAction === "records") {
@@ -17327,6 +17250,7 @@ function bindEvents() {
     return;
   }
   eventsBound = true;
+  bindGroupFeatureEvents();
   bindStaticToolbarEvents();
   bindScheduleViewportEvents();
   bindScheduleFilterEvents();
@@ -17405,7 +17329,6 @@ async function loadApp() {
   managerDirectoryLoaded = false;
   managerDirectoryLoading = null;
   bindEvents();
-  bindGroupFeatureEvents();
   pushAppBackHistoryGuard();
   authErrorMessage = "";
   try {

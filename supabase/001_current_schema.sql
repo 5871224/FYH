@@ -1,3 +1,6 @@
+-- 歷史結構參考，禁止在現有資料庫整份執行。只套用已審核且尚未部署的增量更新。
+do $$ begin raise exception '請改用 supabase/migrations/ 中尚未套用的增量更新'; end $$;
+
 begin;
 
 create table if not exists public.scheduler_settings (

@@ -52,14 +52,13 @@ test("簽到審核只在讀取清單遇到暫時性閘道錯誤時重試一次",
   assert.equal(calls, 2);
   assert.equal(result.ok, true);
   assert.match(webApi, /retryTransientOnce && attempt === 0 && \[502, 503, 504\]\.includes\(response\.status\)/);
-  assert.match(webApi, /includeAllRows: true/);
   for (const action of ["review_save", "review_set", "history"]) {
     const call = webApi.match(new RegExp(`requestFunction\\(\\"attendance-review-groups\\", \\{ action: \\"${action}\\"[^;]+`))?.[0] || "";
     assert.doesNotMatch(call, /retryTransientOnce/, `${action} 不得自動重送`);
   }
 });
 
-test("簽到審核載入所選範圍後，第二頁及排序不應再次查詢伺服器", async () => {
+test("簽到審核只請求指定頁及排序，列印或匯出才取回完整資料", async () => {
   const source = read("src/renderer/web-api.js");
   const start = source.indexOf("async function getAttendanceReviewList(");
   const end = source.indexOf("\n  async function saveAttendanceCommonNotes(", start);
@@ -72,13 +71,13 @@ test("簽到審核載入所選範圍後，第二頁及排序不應再次查詢�
   const context = {
     currentSession: { user: { id: "reviewer" } },
     ensureSignedIn() {},
-    reviewListCache: new Map(),
-    REVIEW_CACHE_TTL_MS: 5 * 60 * 1000,
     requestFunction: async (_name, payload, options) => {
       calls++;
-      assert.equal(payload.includeAllRows, true);
+      assert.equal(payload.includeAllRows, calls === 4);
       assert.equal(options.retryTransientOnce, true);
-      return { rows, total: rows.length, members: [], issueTypes: [] };
+      const sorted = payload.sortDirection === "asc" ? rows : [...rows].reverse();
+      const offset = (payload.page - 1) * 50;
+      return { rows: payload.includeAllRows ? sorted : sorted.slice(offset, offset + 50), total: rows.length };
     }
   };
   const fetchReview = vm.runInNewContext("(" + source.slice(start, end).trim() + ")", context);
@@ -86,7 +85,9 @@ test("簽到審核載入所選範圍後，第二頁及排序不應再次查詢�
   const first = await fetchReview({ ...filters, page: 1 });
   const second = await fetchReview({ ...filters, page: 2 });
   const reverse = await fetchReview({ ...filters, page: 2, sortDirection: "asc" });
-  assert.equal(calls, 1);
+  const all = await fetchReview({ ...filters, page: 1, includeAllRows: true });
+  assert.equal(calls, 4);
+  assert.equal(all.rows.length, 120);
   assert.equal(first.rows.length, 50);
   assert.equal(second.rows.length, 50);
   assert.equal(reverse.rows.length, 50);

@@ -85,7 +85,14 @@ function bindStaticToolbarEvents() {
     event.stopPropagation();
     toggleScheduleEditMode();
   });
-  bindClick("autoScheduleApplyButton", async () => await applyAutoSchedulePreview());
+  bindClick("autoScheduleApplyButton", async (event) => {
+    const button = event.currentTarget;
+    if (button.disabled) return;
+    button.disabled = true;
+    try { await applyAutoSchedulePreview(); }
+    catch (error) { showInfoMessage(`套用失敗：${error.message || error}`); }
+    finally { button.disabled = false; }
+  });
   bindClick("autoScheduleCancelButton", () => cancelAutoSchedulePreview());
   bindClick("prevPeriodButton", async () => changeSchedulePeriodWeeks(-8));
   bindClick("prevWeekButton", () => scrollScheduleByWeeks(-1));

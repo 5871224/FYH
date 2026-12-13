@@ -44,6 +44,27 @@ function makeContext() {
   };
 }
 
+test("自動排班先取得指定期間，遇到固定例假也保留人工假別及原因", async () => {
+  const context = makeContext();
+  const date = "2026-11-29";
+  const key = "member_" + date;
+  context.state.members = [{ id: "member", name: "測試", fixedRestWeekday: 0, scheduleShiftIds: [] }];
+  context.document.getElementById = () => ({ value: date });
+  context.enumerateDateRange = () => [date];
+  context.ensureVisibleScheduleLoaded = async ({ startDate, endDate }) => {
+    assert.equal(startDate, date);
+    assert.equal(endDate, date);
+    context.state.schedule[key] = { leave: "manual", leaveMeta: { reason: "保留" } };
+  };
+  context.closeModal = () => {};
+  context.reportValidationError = assert.fail;
+  const generate = evaluateAutoSchedule("loadScheduleConditions = async () => {}; generateAutoSchedulePreviewFromModal", context);
+  await generate();
+  assert.equal(context.state.schedule[key].leaveMeta.reason, "保留");
+  assert.equal(context.autoSchedulePreview.slots[key], undefined);
+  assert.ok(context.autoSchedulePreview.warnings.some(warning => warning.includes("保留原假別")));
+});
+
 test("八週休假目標應扣除既有例假", () => {
   const context = makeContext();
   const api = evaluateAutoSchedule("({ getMemberAutoRestTarget })", context);

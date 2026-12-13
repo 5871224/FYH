@@ -223,7 +223,8 @@ function applyAttendanceReviewSetResult(tokens, reviewed, result = {}) {
         : record)
     };
   }
-  return nextPage !== Number(review.page || 1);
+  return nextPage !== Number(review.page || 1)
+    || (movingOutOfCurrentFilter && nextRows.length < Math.min(pageSize, nextTotal - (nextPage - 1) * pageSize));
 }
 
 async function setAttendanceReviewed(token, reviewed) {
@@ -346,7 +347,7 @@ async function exportSpecialAttendance() {
   try {
     setSaveStatus("正在準備特殊出勤資料...", true);
     // 後端依群組權限篩選；匯出不受畫面分頁及審核狀態限制。
-    const first = await window.schedulerApi.getAttendanceReviewList({ ...filters, page: 1 });
+    const first = await window.schedulerApi.getAttendanceReviewList({ ...filters, page: 1, includeAllRows: true });
     const total = Math.max(0, Number(first.total || 0));
     const pageSize = Math.max(1, Number(first.pageSize || 50));
     const rows = Array.isArray(first.rows) ? [...first.rows] : [];
@@ -465,7 +466,7 @@ async function deleteMealProduct(button) {
     const confirmed = await confirmAction(`確定刪除「${productName}」嗎？已有訂餐記錄的品項不能刪除，只能取消啟用。`);
     if (!confirmed) return;
     try {
-      await window.schedulerApi.deleteMealProduct(productId);
+      await window.schedulerApi.deleteMealProduct(productId, recordsState.mealAdmin.groupId);
       await loadMealAdminSettings(false);
       renderAll();
       showInfoMessage("品項已刪除");
@@ -483,6 +484,7 @@ async function saveMealSettingsFromPage() {
     }
     try {
       await window.schedulerApi.saveMealAdminSettings({
+        groupId: recordsState.mealAdmin.groupId,
         dailyCutoffTime: document.querySelector("[data-meal-cutoff-time]")?.value || "10:30",
         companySubsidy: Number(rawSubsidy),
         products: readMealAdminProducts()
@@ -633,7 +635,7 @@ function ensureAttendanceReviewPrintStyles() {
 }
 
 async function loadAllAttendanceReviewPrintRows(filters) {
-  const first = await window.schedulerApi.getAttendanceReviewList({ ...filters, page: 1 });
+  const first = await window.schedulerApi.getAttendanceReviewList({ ...filters, page: 1, includeAllRows: true });
   const total = Math.max(0, Number(first.total || 0));
   const pageSize = Math.max(1, Number(first.pageSize || 50));
   const pageCount = Math.max(1, Math.ceil(total / pageSize));

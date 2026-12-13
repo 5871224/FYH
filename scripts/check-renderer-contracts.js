@@ -126,7 +126,7 @@ for (const oldEndpoint of [
 }
 
 assert(attendanceClock.includes('from("attendance_days")') && !attendanceClock.includes('from("attendance_records")'), "打卡後端未完全切換新版資料表");
-assert(attendanceLedger.includes('from("attendance_days")') && attendanceLedger.includes('from("attendance_audit_logs")'), "簽到簿後端未使用正式資料表");
+assert(attendanceLedger.includes('from("attendance_days")') && attendanceLedger.includes('rpc("write_attendance_days_v1"'), "簽到簿後端未使用正式資料表");
 assert(!attendanceLedger.includes('from("attendance_records")') && !attendanceLedger.includes('from("attendance_overtime_requests")'), "簽到簿後端仍使用舊資料表");
 assert(attendanceExport.includes('from("attendance_days")'), "簽到匯出未使用 attendance_days");
 assert(mealOrder.includes('from("attendance_days")') && !mealOrder.includes('from("attendance_records")'), "訂餐仍依賴舊打卡表");
@@ -147,7 +147,7 @@ const spec = read("規格書.md");
 assert(spec.includes("簽到簿") && spec.includes("個人記錄") && spec.includes("簽到審核"), "規格書缺少新版簽到簿資訊架構");
 assert(spec.includes("attendance_days") && spec.includes("attendance_audit_logs"), "規格書缺少每日簽到資料模型");
 assert(spec.includes("attendance-ledger") && spec.includes("attendance-ledger-export"), "規格書缺少新版 Edge Function 契約");
-assert(spec.includes("唯一正式資料結構") && spec.includes("不進行資料遷移"), "規格書缺少單一正式資料結構決策");
+assert(spec.includes("唯一正式資料結構") && spec.includes("禁止重新初始化"), "規格書缺少單一正式資料結構決策");
 assert(spec.includes("未登入不顯示班表、員工、打卡、加班與訂餐資料"), "規格書缺少未登入資料保護規則");
 assert(spec.includes("頁面與資料權限矩陣") && spec.includes("RPO") && spec.includes("RTO"), "規格書缺少權限或維運目標");
 

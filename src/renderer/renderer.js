@@ -60,7 +60,6 @@ async function loadApp() {
   managerDirectoryLoaded = false;
   managerDirectoryLoading = null;
   bindEvents();
-  bindGroupFeatureEvents();
   pushAppBackHistoryGuard();
   authErrorMessage = "";
   try {

@@ -32,6 +32,17 @@ async function resolveGroupIds(ctx: any, actor: any, requestedGroupId: string) {
   return ids;
 }
 
+async function readPages(query: () => any) {
+  const rows: any[] = [];
+  const size = 1000;
+  for (;;) {
+    const { data, error } = await query().range(rows.length, rows.length + size - 1);
+    if (error) throw error;
+    rows.push(...data);
+    if (data.length < size) return rows;
+  }
+}
+
 async function report(ctx: any, body: any) {
   const actor = await getActor(ctx);
   const today = taipeiDate();
@@ -43,39 +54,40 @@ async function report(ctx: any, body: any) {
   const groupIds = await resolveGroupIds(ctx, actor, requestedGroupId);
   const page = pageNumber(body?.page);
 
-  const settingsResult = await ctx.supabaseAdmin.from("meal_settings")
-    .select("company_subsidy").eq("id", "default").maybeSingle();
-  if (settingsResult.error) throw settingsResult.error;
-  const companySubsidy = positiveInteger(settingsResult.data?.company_subsidy, 55);
 
   if (!groupIds.length) {
     return {
-      ok: true, fromDate, toDate, companySubsidy,
+      ok: true, fromDate, toDate, companySubsidy: 55,
       summary: [], dailySummary: [], memberSummary: [], details: [], exportDetails: [],
       totals: { quantity: 0, amount: 0 }, total: 0, page, pageSize: PAGE_SIZE
     };
   }
 
-  let query = ctx.supabaseAdmin.from("meal_orders").select("*")
-    .in("group_id", groupIds)
-    .gte("order_date", fromDate).lte("order_date", toDate)
-    .order("order_date", { ascending: false })
-    .order("employee_code_snapshot", { ascending: true });
-  if (departmentId) query = query.eq("department_id", departmentId);
-  if (memberId) query = query.eq("user_id", memberId);
-  const orderResult = await query;
-  if (orderResult.error) throw orderResult.error;
-  const orders = orderResult.data || [];
-
+  const query = () => {
+    let query = ctx.supabaseAdmin.from("meal_orders").select("*")
+      .in("group_id", groupIds)
+      .gte("order_date", fromDate).lte("order_date", toDate)
+      .order("order_date", { ascending: false })
+      .order("employee_code_snapshot", { ascending: true }).order("id");
+    if (departmentId) query = query.eq("department_id", departmentId);
+    if (memberId) query = query.eq("user_id", memberId);
+    return query;
+  };
+  const [orders, settings] = await Promise.all([
+    readPages(query),
+    ctx.supabaseAdmin.from("meal_settings").select("id,company_subsidy").in("id", groupIds)
+  ]);
+  if (settings.error) throw settings.error;
+  const subsidies = new Map<string, number>((settings.data || []).map((row: any) => [row.id, positiveInteger(row.company_subsidy, 55)]));
+  const companySubsidy = subsidies.get(groupIds[0]) ?? 55;
   const userIds = [...new Set(orders.map((row: any) => row.user_id).filter(Boolean))];
-  const dates = [...new Set(orders.map((row: any) => row.order_date).filter(Boolean))];
-  const attendanceResult = userIds.length && dates.length
-    ? await ctx.supabaseAdmin.from("attendance_days")
-      .select("user_id,work_date,clock_in_at")
-      .in("user_id", userIds).in("work_date", dates)
-    : { data: [], error: null };
-  if (attendanceResult.error) throw attendanceResult.error;
-  const attendance = new Map<string, any>((attendanceResult.data || []).map((row: any) => [`${row.user_id}:${row.work_date}`, row]));
+  const attendance = new Map<string, any>();
+  for (let i = 0; i < userIds.length; i += 100) {
+    const days = await readPages(() => ctx.supabaseAdmin.from("attendance_days")
+      .select("user_id,work_date,clock_in_at").in("user_id", userIds.slice(i, i + 100))
+      .gte("work_date", fromDate).lte("work_date", toDate).order("work_date").order("user_id"));
+    for (const day of days) attendance.set(`${day.user_id}:${day.work_date}`, day);
+  }
 
   const summaryMap = new Map<string, any>();
   const dailyMap = new Map<string, any>();
@@ -123,10 +135,14 @@ async function report(ctx: any, body: any) {
       employeeId: row.user_id,
       employeeName: row.employee_name_snapshot,
       employeeCode: row.employee_code_snapshot,
-      dates: new Set<string>(),
+      dates: new Set<string>(), subsidy: 0,
       amount: 0
     };
-    if (quantity > 0 && row.order_date) member.dates.add(row.order_date);
+    const dailySubsidy = subsidies.get(row.group_id) ?? 55;
+    if (quantity > 0 && row.order_date && !member.dates.has(row.order_date)) {
+      member.dates.add(row.order_date);
+      member.subsidy += dailySubsidy;
+    }
     member.amount += amount;
     memberMap.set(memberKey, member);
 
@@ -145,6 +161,7 @@ async function report(ctx: any, body: any) {
       productName: row.product_name_snapshot,
       quantity,
       unitPrice,
+      companySubsidy: dailySubsidy,
       amount,
       note: row.note || "",
       submittedAt: row.submitted_at,
@@ -161,8 +178,8 @@ async function report(ctx: any, body: any) {
       employeeCode: row.employeeCode,
       days,
       amount: row.amount,
-      companySubsidy,
-      selfPay: row.amount - days * companySubsidy
+      totalSubsidy: row.subsidy,
+      selfPay: row.amount - row.subsidy
     };
   }).sort((a: any, b: any) => (
     String(a.employeeName || "").localeCompare(String(b.employeeName || ""), "zh-Hant")

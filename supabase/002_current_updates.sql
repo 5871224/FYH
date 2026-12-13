@@ -1,3 +1,6 @@
+-- 歷史結構參考，禁止在現有資料庫整份執行。只套用已審核且尚未部署的增量更新。
+do $$ begin raise exception '請改用 supabase/migrations/ 中尚未套用的增量更新'; end $$;
+
 -- 福圓號 Supabase 現行增量更新
 -- 執行順序：先執行 001_current_schema.sql，再完整執行本檔。
 -- 本檔建立群組、角色權限、班表封存及群組化資料安全規則；可重複執行。
@@ -193,54 +196,6 @@ create index if not exists idx_meal_orders_group_date on public.meal_orders(grou
 create index if not exists idx_schedule_archives_group_date on public.schedule_archives(group_id,start_date,end_date);
 create index if not exists idx_schedule_archive_entries_archive_date on public.schedule_archive_entries(archive_id,work_date);
 
-insert into public.schedule_groups(code,name,meal_enabled,status,sort_order)
-values('STORE','門市',true,'active',0)
-on conflict(code) do nothing;
-
-insert into public.access_roles(code,name,common_permissions,is_system) values
-('admin','管理員',array['settings','export','leave_settings'],true),
-('manager','主管',array['export','leave_settings'],true),
-('employee','員工','{}'::text[],true)
-on conflict(code) do update set common_permissions=excluded.common_permissions;
-
-insert into public.access_role_group_permissions(role_id,group_id,permissions)
-select role.id,grp.id,
-  case role.code
-    when 'employee' then array['schedule_view']::text[]
-    else array['schedule_view','schedule_manage','department_settings','attendance_review','meal_admin']::text[]
-  end
-from public.access_roles role
-cross join public.schedule_groups grp
-where role.code in ('admin','manager','employee') and grp.code='STORE'
-on conflict(role_id,group_id) do update set permissions=excluded.permissions,updated_at=now();
-
-update public.set_departments set group_id=(select id from public.schedule_groups where code='STORE') where group_id is null;
-update public.set_employee set group_id=(select id from public.schedule_groups where code='STORE') where group_id is null and deleted_at is null;
-update public.set_employee employee
-set access_role_id=role.id
-from public.access_roles role
-where employee.access_role_id is null and role.code='employee';
-update public.set_shift shift set group_id=department.group_id
-from public.set_departments department
-where shift.applicable_department_id=department.id and shift.group_id is distinct from department.group_id;
-update public.schedule_entries entry set group_id=employee.group_id
-from public.set_employee employee
-where entry.member_id=employee.id and entry.group_id is distinct from employee.group_id;
-update public.attendance_days day
-set group_id=employee.group_id,
-    group_name_snapshot=coalesce(nullif(day.group_name_snapshot,''),grp.name,''),
-    department_name_snapshot=coalesce(nullif(day.department_name_snapshot,''),department.name,'')
-from public.set_employee employee
-left join public.schedule_groups grp on grp.id=employee.group_id
-left join public.set_departments department on department.id=employee.home_department_id
-where day.user_id=employee.id and (day.group_id is null or coalesce(day.group_name_snapshot,'')='' or coalesce(day.department_name_snapshot,'')='');
-update public.meal_orders meal
-set group_id=employee.group_id,
-    group_name_snapshot=coalesce(nullif(meal.group_name_snapshot,''),grp.name,'')
-from public.set_employee employee
-left join public.schedule_groups grp on grp.id=employee.group_id
-where meal.user_id=employee.id and (meal.group_id is null or coalesce(meal.group_name_snapshot,'')='');
-
 alter table public.schedule_groups enable row level security;
 alter table public.access_roles enable row level security;
 alter table public.access_role_group_permissions enable row level security;
@@ -327,7 +282,7 @@ $$;
 
 -- 班表公開日期（無設定時維持原有可查詢日期）。
 create or replace function public.schedule_date_visible_to_actor_v1(p_group_id uuid,p_work_date date)
-returns boolean language sql stable security definer set search_path=public,pg_catalog as $
+returns boolean language sql stable security definer set search_path=public,pg_catalog as $$
   select p_group_id is not null and p_work_date is not null
     and public.has_group_permission(auth.uid(),p_group_id,'schedule_view')
     and exists (
@@ -335,12 +290,12 @@ returns boolean language sql stable security definer set search_path=public,pg_c
         and (grp.published_until is null or p_work_date<=grp.published_until
           or public.has_group_permission(auth.uid(),p_group_id,'schedule_manage'))
     )
-$;
+$$;
 revoke all on function public.schedule_date_visible_to_actor_v1(uuid,date) from public,anon,authenticated;
 grant execute on function public.schedule_date_visible_to_actor_v1(uuid,date) to service_role;
 
 create or replace function public.set_group_schedule_publication_v1(p_group_id uuid,p_published_until date)
-returns date language plpgsql security definer set search_path=public,pg_catalog as $
+returns date language plpgsql security definer set search_path=public,pg_catalog as $$
 declare v_date date;
 begin
   if p_group_id is null or not public.has_group_permission(auth.uid(),p_group_id,'schedule_manage') then
@@ -352,7 +307,7 @@ begin
   if not found then raise exception '找不到群組' using errcode='22023'; end if;
   return v_date;
 end
-$;
+$$;
 revoke all on function public.set_group_schedule_publication_v1(uuid,date) from public,anon,authenticated;
 grant execute on function public.set_group_schedule_publication_v1(uuid,date) to authenticated,service_role;
 
@@ -1997,22 +1952,6 @@ begin;
 alter table public.access_roles
   add column if not exists sort_order integer not null default 1000000;
 
-with ranked as (
-  select
-    id,
-    row_number() over (
-      order by
-        case code when 'admin' then 0 when 'manager' then 1 when 'employee' then 2 else 3 end,
-        created_at,
-        id
-    ) - 1 as new_sort_order
-  from public.access_roles
-)
-update public.access_roles role
-set sort_order=ranked.new_sort_order
-from ranked
-where role.id=ranked.id
-  and role.sort_order=1000000;
 
 create index if not exists idx_access_roles_sort
   on public.access_roles(sort_order,name,id);
@@ -2122,7 +2061,7 @@ begin
     and (schedule.leave_type_id is not null or schedule.overtime_type_id is not null)
   order by schedule.work_date,employee.sort_order,employee.full_name,employee.id;
 end
-$;
+$$;
 revoke all on function public.reorder_settings_v3(text,uuid[]) from public,anon;
 revoke all on function public.get_schedule_export_rows_v2(date,date) from public,anon;
 grant execute on function public.reorder_settings_v3(text,uuid[]) to authenticated,service_role;
@@ -2584,11 +2523,6 @@ grant execute on function public.save_vietnamese_label_v1(text,uuid,text) to aut
 
 begin;
 
-update public.attendance_days
-set regular_minutes = 480
-where clock_in_at is not null
-  and clock_out_at is not null
-  and regular_minutes is distinct from 480;
 
 create or replace function public.save_attendance_clock(
   p_user_id uuid,

@@ -13,7 +13,7 @@ test("權限儲存會阻止前端重複送出", () => {
 });
 
 test("權限群組寫入使用原子替換 RPC", () => {
-  assert.match(edge, /rpc\("replace_access_role_group_permissions_v1"/);
+  assert.match(edge, /rpc\("save_access_role_atomic_v1"/);
   assert.doesNotMatch(edge, /from\("access_role_group_permissions"\)\.delete\(\)\.eq\("role_id", id\)/);
   assert.match(migration, /pg_advisory_xact_lock/);
   assert.match(migration, /delete from public\.access_role_group_permissions/);

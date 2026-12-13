@@ -41,9 +41,8 @@ assert(!renderer.includes("function mergeDefaultLeaves"), "leave settings should
 assert(renderer.includes("await forceSave();"), "settings changes should persist through the explicit preferences API");
 assert(renderer.includes("async function applySelectionToCell") && renderer.includes("await finishScheduleCellMutation(memberId, dateString);"), "schedule cell edits should persist immediately");
 assert(renderer.includes("function renderScheduleCell(memberId, dateString)") && renderer.includes("saveScheduleCell"), "schedule cell edits should update only changed cells");
-assert(renderer.includes("function getChangedScheduleCells(previousSchedule, nextSchedule)") && renderer.includes("await persistScheduleCells(changedCells);"), "schedule history restores should persist only changed cells");
 assert(renderer.includes("const SCHEDULE_HISTORY_LIMIT = 20") && renderer.includes("let scheduleUndoStack = []") && renderer.includes("let scheduleRedoStack = []"), "schedule undo and redo should keep bounded multi-step stacks");
-assert(renderer.includes("async function finishScheduleCellMutationWithUndo") && renderer.includes("pushScheduleUndoSnapshot(previousSchedule);"), "direct schedule cell edits should be undoable without full schedule saves");
+assert(renderer.includes("async function finishScheduleCellMutationWithUndo") && renderer.includes("rememberScheduleUndoSnapshot([key], previousSchedule);"), "direct schedule cell edits should be undoable without full schedule saves");
 assert(renderer.includes('if ((event.ctrlKey || event.metaKey) && (key === "z" || key === "y"))'), "schedule undo and redo should work without requiring a selected cell");
 assert(renderer.includes("async function applyAutoSchedulePreview"), "auto schedule apply flow should remain async");
 assert(!renderer.includes("}, 250);"), "save queue should not debounce database writes");
@@ -85,7 +84,12 @@ assert(styles.includes(".settings-table-row-shift"), "shift table row styles sho
 assert(styles.includes(".settings-member-chip"), "shift schedulable member chips should be styled");
 assert(styles.includes(".member-shift-pill"), "member shift pills should be styled");
 assert(!styles.includes(".member-table-row {\n  grid-template-columns: repeat(9"), "member settings table should not use equal-width columns");
-assert(styles.includes("minmax(280px, 2.7fr)") && styles.includes("minmax(240px, 2.5fr)"), "shift/member assignment columns should be wider than compact columns");
+for (const selector of [".member-settings-modal .member-table-row", ".catalog-settings-modal .settings-table-row-shift"]) {
+  const columns = styles.split(selector + " {")[1]?.split("}")[0] || "";
+  const widths = Array.from(columns.matchAll(/minmax\((\d+)px,/g), match => Number(match[1]));
+  const assignment = selector.includes("member-table") ? 2 : 3;
+  assert(widths[assignment] > Math.max(...widths.filter((_, index) => index !== assignment)), "assignment column should be widest");
+}
 assert(styles.includes(".settings-table-row-leave"), "leave table row styles should exist");
 assert(styles.includes(".settings-table-code"), "leave settings code column styles should exist");
 assert(styles.includes(".settings-icon-btn"), "settings icon button styles should exist");

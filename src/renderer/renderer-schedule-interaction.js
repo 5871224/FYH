@@ -179,57 +179,10 @@ function serializeScheduleSlotForClipboard(slot) {
   };
 }
 
-async function applyClipboardSlotToScheduleCell(memberId, dateString, clipboardSlot) {
-  const member = state.members.find((item) => item.id === memberId);
-  if (!member || !isMemberActiveOnDateString(member, dateString)) {
-    return false;
-  }
-  const slot = ensureScheduleSlot(memberId, dateString);
-  if (!slot) {
-    return false;
-  }
-  const nextShiftId = clipboardSlot?.shift || null;
-  slot.shift = nextShiftId;
-  slot.leave = clipboardSlot?.leave || null;
-  if (clipboardSlot?.leaveMeta) {
-    slot.leaveMeta = { ...clipboardSlot.leaveMeta };
-  } else {
-    delete slot.leaveMeta;
-  }
-  slot.overtime = clipboardSlot?.overtime || null;
-  if (clipboardSlot?.overtimeMeta) {
-    slot.overtimeMeta = { ...clipboardSlot.overtimeMeta };
-  } else {
-    delete slot.overtimeMeta;
-  }
-  return true;
-}
-
-async function clearScheduleCellEditableParts(memberId, dateString) {
-  return applyClipboardSlotToScheduleCell(memberId, dateString, {
-    shift: null,
-    leave: null,
-    leaveMeta: null,
-    overtime: null,
-    overtimeMeta: null
-  });
-}
-
-function pushScheduleUndoSnapshot(snapshot = state.schedule || {}) {
-  scheduleUndoStack.push(deepClone(snapshot));
-  if (scheduleUndoStack.length > SCHEDULE_HISTORY_LIMIT) {
-    scheduleUndoStack.shift();
-  }
+function rememberScheduleUndoSnapshot(keys, previous = state.schedule) {
+  const before = Object.fromEntries(keys.map(key => [key, previous[key] || null]));
+  pushScheduleHistorySnapshot(scheduleUndoStack, before);
   scheduleRedoStack = [];
-  syncScheduleHistoryButtons();
-}
-
-function rememberScheduleUndoSnapshot() {
-  pushScheduleUndoSnapshot();
-}
-
-function discardLastScheduleUndoSnapshot() {
-  scheduleUndoStack.pop();
   syncScheduleHistoryButtons();
 }
 
@@ -268,20 +221,19 @@ function pushScheduleHistorySnapshot(stack, snapshot) {
   }
 }
 
-async function undoSchedule() {
-  if (scheduleHistoryBusy || !canEditSchedule() || !scheduleUndoStack.length) {
-    syncScheduleHistoryButtons();
-    return false;
-  }
+async function moveScheduleHistory(from, to, label) {
+  if (scheduleHistoryBusy || !canEditSchedule() || !from.length) return false;
   scheduleHistoryBusy = true;
-  const targetSnapshot = scheduleUndoStack.pop();
-  pushScheduleHistorySnapshot(scheduleRedoStack, state.schedule || {});
   syncScheduleHistoryButtons();
+  const snapshot = from.at(-1);
+  const reverse = Object.fromEntries(Object.keys(snapshot).map(key => [key, state.schedule[key] || null]));
   try {
-    await restoreScheduleSnapshot(targetSnapshot);
+    if (!await restoreScheduleSnapshot(snapshot)) return false;
+    from.pop();
+    pushScheduleHistorySnapshot(to, reverse);
     return true;
   } catch (error) {
-    showInfoMessage(`上一步失敗：${error.message || error}`);
+    showInfoMessage(`${label}失敗：${error.message || error}`);
     return false;
   } finally {
     scheduleHistoryBusy = false;
@@ -289,25 +241,12 @@ async function undoSchedule() {
   }
 }
 
+async function undoSchedule() {
+  return moveScheduleHistory(scheduleUndoStack, scheduleRedoStack, "上一步");
+}
+
 async function redoSchedule() {
-  if (scheduleHistoryBusy || !canEditSchedule() || !scheduleRedoStack.length) {
-    syncScheduleHistoryButtons();
-    return false;
-  }
-  scheduleHistoryBusy = true;
-  const targetSnapshot = scheduleRedoStack.pop();
-  pushScheduleHistorySnapshot(scheduleUndoStack, state.schedule || {});
-  syncScheduleHistoryButtons();
-  try {
-    await restoreScheduleSnapshot(targetSnapshot);
-    return true;
-  } catch (error) {
-    showInfoMessage(`下一步失敗：${error.message || error}`);
-    return false;
-  } finally {
-    scheduleHistoryBusy = false;
-    syncScheduleHistoryButtons();
-  }
+  return moveScheduleHistory(scheduleRedoStack, scheduleUndoStack, "下一步");
 }
 
 function bindScheduleHistoryControls() {
@@ -385,15 +324,13 @@ async function persistScheduleCell(memberId, dateString) {
   await persistScheduleCells([{ memberId, dateString }]);
 }
 
-async function persistScheduleCells(cells) {
+async function persistScheduleCells(cells, schedule = state.schedule) {
   const payloads = [];
   (Array.isArray(cells) ? cells : []).forEach(({ memberId, dateString }) => {
     const member = state.members.find((item) => item.id === memberId);
-    if (!member) {
-      return;
-    }
+    if (!member) throw new Error("人員資料已變更，請重新載入班表");
     const key = getScheduleKeyForDateString(memberId, dateString);
-    const slot = key ? state.schedule[key] || null : null;
+    const slot = key ? schedule[key] || null : null;
     payloads.push({
       memberId,
       memberCode: member.code || "",
@@ -403,7 +340,10 @@ async function persistScheduleCells(cells) {
     });
   });
   if (payloads.length) {
+    const owner = state;
+    const groupId = state.currentGroupId;
     await window.schedulerApi.saveScheduleCells(payloads);
+    if (state !== owner || state.currentGroupId !== groupId) throw new Error("班表已切換，請重新載入確認");
   }
 }
 
@@ -414,14 +354,14 @@ async function applySchedulePreviewSlots(previewSlots) {
     renderAll();
     return 0;
   }
-  rememberScheduleUndoSnapshot();
+  await persistScheduleCells(changedCells, previewSlots);
+  rememberScheduleUndoSnapshot(Object.keys(previewSlots));
   Object.entries(previewSlots).forEach(([key, slot]) => {
     state.schedule[key] = deepClone(slot);
   });
   autoSchedulePreview = null;
   pruneEmptySchedule();
   renderAll();
-  await persistScheduleCells(changedCells);
   return changedCells.length;
 }
 
@@ -438,12 +378,14 @@ async function finishScheduleCellMutationWithUndo(memberId, dateString, previous
     return false;
   }
   const key = getScheduleKeyForDateString(memberId, dateString);
-  pushScheduleUndoSnapshot(previousSchedule);
+  const owner = state;
+  const groupId = state.currentGroupId;
   try {
     await finishScheduleCellMutation(memberId, dateString);
+    rememberScheduleUndoSnapshot([key], previousSchedule);
     return true;
   } catch (error) {
-    discardLastScheduleUndoSnapshot();
+    if (state !== owner || groupId !== state.currentGroupId) throw error;
     if (key && Object.prototype.hasOwnProperty.call(previousSchedule || {}, key)) {
       state.schedule[key] = deepClone(previousSchedule[key]);
     } else if (key) {
@@ -473,93 +415,49 @@ function copyScheduleRangeToClipboard() {
   return true;
 }
 
+async function applyScheduleClipboard(clipboard) {
+  const changes = {};
+  const single = !clipboard || (clipboard.rows === 1 && clipboard.cols === 1);
+  function addCell(cell, slot) {
+    if (!cell || cell.classList.contains("inactive-cell") || cell.dataset.readonly) return;
+    const { memberId, date } = cell.dataset;
+    const member = state.members.find(item => item.id === memberId);
+    if (!member || member.deleted || !isMemberActiveOnDateString(member, date) || isArchivedDate(date)) return;
+    const key = getScheduleKeyForDateString(memberId, date);
+    const next = slot?.shift || slot?.leave || slot?.overtime ? serializeScheduleSlotForClipboard(slot) : null;
+    if (key && JSON.stringify(state.schedule[key] || null) !== JSON.stringify(next)) changes[key] = next;
+  }
+  if (single) {
+    for (const cell of getSelectedScheduleCells()) addCell(cell, clipboard?.matrix[0]?.[0]);
+  } else {
+    const { row, col } = scheduleRangeSelection.anchor;
+    clipboard.matrix.forEach((line, y) => line.forEach((slot, x) => {
+      addCell(document.querySelector(`#mainTable .cell[data-row-index="${row + y}"][data-col-index="${col + x}"]`), slot);
+    }));
+  }
+  if (!Object.keys(changes).length) return false;
+  return restoreScheduleSnapshot(changes, true);
+}
+
 async function clearSelectedScheduleCells() {
-  const cells = getSelectedScheduleCells();
-  if (!cells.length) {
-    return false;
-  }
-  let changed = false;
-  const changedCells = [];
-  for (const cell of cells) {
-    const memberId = cell.dataset.memberId || "";
-    const dateString = cell.dataset.date || "";
-    const cellChanged = await clearScheduleCellEditableParts(memberId, dateString);
-    if (cellChanged) {
-      changedCells.push({ memberId, dateString });
-      changed = true;
-    }
-  }
-  if (changed) {
-    pruneEmptySchedule();
-    changedCells.forEach(({ memberId, dateString }) => renderScheduleCell(memberId, dateString));
-    syncScheduleRangeSelectionUi();
-    await persistScheduleCells(changedCells);
-  }
-  return changed;
+  return applyScheduleClipboard(null);
 }
 
 async function pasteScheduleClipboard() {
-  if (!scheduleClipboard || !scheduleRangeSelection) {
-    return false;
-  }
-  if (scheduleClipboard.rows === 1 && scheduleClipboard.cols === 1) {
-    const [clipboardSlot] = scheduleClipboard.matrix[0] || [];
-    let changed = false;
-    const changedCells = [];
-    for (const cell of getSelectedScheduleCells()) {
-      const memberId = cell.dataset.memberId || "";
-      const dateString = cell.dataset.date || "";
-      const cellChanged = await applyClipboardSlotToScheduleCell(memberId, dateString, clipboardSlot);
-      if (cellChanged) {
-        changedCells.push({ memberId, dateString });
-        changed = true;
-      }
-    }
-    if (changed) {
-      pruneEmptySchedule();
-      changedCells.forEach(({ memberId, dateString }) => renderScheduleCell(memberId, dateString));
-      syncScheduleRangeSelectionUi();
-      await persistScheduleCells(changedCells);
-    }
-    return changed;
-  }
-  let changed = false;
-  const changedCells = [];
-  for (let rowOffset = 0; rowOffset < scheduleClipboard.rows; rowOffset += 1) {
-    for (let colOffset = 0; colOffset < scheduleClipboard.cols; colOffset += 1) {
-      const row = scheduleRangeSelection.anchor.row + rowOffset;
-      const col = scheduleRangeSelection.anchor.col + colOffset;
-      const cell = document.querySelector(`#mainTable .cell[data-row-index="${row}"][data-col-index="${col}"]`);
-      if (!(cell instanceof HTMLElement) || cell.classList.contains("inactive-cell") || !cell.dataset.memberId || !cell.dataset.date) {
-        continue;
-      }
-      const cellChanged = await applyClipboardSlotToScheduleCell(cell.dataset.memberId, cell.dataset.date, scheduleClipboard.matrix[rowOffset][colOffset]);
-      if (cellChanged) {
-        changedCells.push({ memberId: cell.dataset.memberId, dateString: cell.dataset.date });
-        changed = true;
-      }
-    }
-  }
-  if (changed) {
-    pruneEmptySchedule();
-    changedCells.forEach(({ memberId, dateString }) => renderScheduleCell(memberId, dateString));
-    syncScheduleRangeSelectionUi();
-    await persistScheduleCells(changedCells);
-  }
-  return changed;
+  if (!scheduleClipboard || !scheduleRangeSelection) return false;
+  return applyScheduleClipboard(scheduleClipboard);
 }
 
-async function restoreScheduleSnapshot(snapshot) {
-  if (!snapshot) {
-    return false;
+async function restoreScheduleSnapshot(snapshot, remember = false) {
+  const keys = Object.keys(snapshot);
+  await persistScheduleCells(keys.map(parseScheduleKeyParts), snapshot);
+  if (remember) rememberScheduleUndoSnapshot(keys);
+  for (const key of keys) {
+    if (snapshot[key]) state.schedule[key] = deepClone(snapshot[key]);
+    else delete state.schedule[key];
   }
-  const previousSchedule = state.schedule || {};
-  state.schedule = deepClone(snapshot);
-  pruneEmptySchedule();
-  const changedCells = getChangedScheduleCells(previousSchedule, state.schedule);
   renderTable();
   syncScheduleRangeSelectionUi();
-  await persistScheduleCells(changedCells);
   return true;
 }
 

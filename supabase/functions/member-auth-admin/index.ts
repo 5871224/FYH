@@ -294,11 +294,9 @@ async function upsertMember(ctx: any, body: any) {
   });
   if (updateAuthError && !/not found/i.test(String(updateAuthError.message || updateAuthError))) throw updateAuthError;
 
-  const { error: updateProfileError } = await ctx.supabaseAdmin
-    .from("set_employee")
-    .update(profileValues)
-    .eq("id", profile.id)
-    .is("deleted_at", null);
+  const { error: updateProfileError } = await ctx.supabaseAdmin.rpc("update_employee_profile_v1", {
+    p_actor_id: actor.actorId, p_id: profile.id, p_source_group_id: profile.group_id, p_values: profileValues
+  });
   if (updateProfileError) {
     if (!updateAuthError) {
       await ctx.supabaseAdmin.auth.admin.updateUserById(profile.id, {
@@ -307,7 +305,7 @@ async function upsertMember(ctx: any, body: any) {
         user_metadata: { employee_code: profile.employee_code, full_name: profile.full_name || "" }
       }).catch(() => undefined);
     }
-    throw updateProfileError;
+    throw new Error(updateProfileError.message);
   }
 
   return { ok: true, created: false, employeeCode: member.employeeCode, authEmail: member.authEmail };

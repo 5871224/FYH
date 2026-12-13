@@ -24,6 +24,21 @@ test("門市休例日加班前推、工廠加班接在下班後", () => {
   assert.match(spec, /工廠群組的額外加班時數改為在班別下班時間之後/);
 });
 
+test("批次審核及退回只在還有資料可補入時重讀目前頁", () => {
+  const actions = read("src/renderer/renderer-records-actions.js");
+  const rows = Array.from({ length: 50 }, (_, index) => ({ user_id: String(index), work_date: "2026-10-01" }));
+  const tokens = rows.map(row => row.user_id + ":" + row.work_date);
+  for (const reviewed of [true, false]) {
+    for (const total of [50, 51, 100, 101]) {
+      const review = { rows, filters: { status: reviewed ? "unreviewed" : "reviewed" }, total, page: 1, pageSize: 50 };
+      const context = { window: { schedulerApi: {} }, recordsState: {}, ensureAttendanceReviewState: () => review };
+      require("node:vm").runInNewContext(actions, context);
+      assert.equal(context.applyAttendanceReviewSetResult(tokens, reviewed), total > 50);
+      assert.equal(context.recordsState.attendanceReview.total, total - 50);
+    }
+  }
+});
+
 test("簽到審核寫入採批次後端與前端局部更新", () => {
   const actions = read("src/renderer/renderer-records-actions.js");
   const edge = read("supabase/functions/attendance-review-groups/index.ts");
@@ -40,8 +55,7 @@ test("簽到審核寫入採批次後端與前端局部更新", () => {
   assert.match(batch, /if \(pageChanged\) await loadAttendanceReview\(false\)/);
   assert.ok(reviewSet);
   assert.doesNotMatch(reviewSet, /ensureTargetAllowed/);
-  assert.match(reviewSet, /const \[allowedGroupIds, targetResult\] = await Promise\.all/);
-  assert.match(reviewSet, /\.update\(update\)\.in\("id", dayIds\)\.select\("\*"\)/);
-  assert.match(reviewSet, /from\("attendance_audit_logs"\)\.insert\(auditRows\)/);
+  assert.match(reviewSet, /rpc\("write_attendance_days_v1"/);
+  assert.doesNotMatch(reviewSet, /\.from\("attendance_days"\)/);
   assert.match(spec, /集合式權限驗證、批次更新 `attendance_days`、批次寫入 `attendance_audit_logs`/);
 });

@@ -53,13 +53,14 @@ test("本人 Edge Function 必須拒絕已軟刪除帳號", () => {
   for (const file of [
     "supabase/functions/attendance-clock/index.ts",
     "supabase/functions/attendance-ledger/index.ts",
-    "supabase/functions/meal-order/index.ts",
-    "supabase/functions/meal-cancel-v2/index.ts"
+    "supabase/functions/meal-order/index.ts"
   ]) {
     const source = read(file);
     assert.match(source, /deleted_at/, `${file} 缺少 deleted_at 驗證`);
     assert.match(source, /\.is\(\"deleted_at\", null\)/, `${file} 未限制有效人員資料列`);
   }
+  assert.match(read("supabase/functions/meal-cancel-v2/index.ts"), /save_meal_order/);
+  assert.match(read("supabase/migrations/20261213031514_fyh_data_consistency.sql"), /save_meal_order[\s\S]*not public\.is_effective_user\(p_user_id\)/);
 });
 
 test("打卡地點只能使用本人所屬群組的有效單位", () => {

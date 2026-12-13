@@ -18,14 +18,14 @@ const departments = [
   { id: "hidden", group_id: groupId, hidden_from_schedule: true }
 ];
 
-function database() {
+function database(extra = {}) {
   const tables = {
     set_employee: members, set_departments: departments,
     schedule_groups: [{ id: groupId, name: "群組" }],
     access_role_group_permissions: [{ group_id: groupId, permissions: ["attendance_review"] }],
     attendance_days: members.map((member) => ({ id: member.id, user_id: member.id, work_date: date, overtime_minutes: 60, reviewed_at: `${date}T12:00:00Z` })),
     schedule_entries: members.map((member) => ({ member_id: member.id, work_date: date, group_id: groupId, support_department_id: member.home_department_id === "hidden" ? "visible" : "hidden" })),
-    scheduler_settings: [{}], meal_settings: [{}], meal_orders: []
+    scheduler_settings: [{}], meal_settings: [{}], meal_orders: [], ...extra
   };
   return {
     rpc: async () => ({ data: true, error: null }),
@@ -64,10 +64,10 @@ function loadEdge(name) {
   return new Function("withSupabase", "runtime", stripTypeScriptTypes(source) + "\n;return edge;")((_, handler) => handler, runtime).fetch;
 }
 
-async function request(name, body, actor = members[0]) {
+async function request(name, body, actor = members[0], extra = {}) {
   const response = await loadEdge(name)(new Request("https://example.test", {
     method: "POST", body: JSON.stringify({ fromDate: date, toDate: date, ...body })
-  }), { userClaims: { sub: actor.id }, supabaseAdmin: database() });
+  }), { userClaims: { sub: actor.id }, supabaseAdmin: database(extra) });
   assert.equal(response.status, 200, await response.clone().text());
   return response.json();
 }
@@ -116,4 +116,34 @@ test("班表四種匯出排除不顯示所屬單位，仍保留在隱藏單位�
     assert.equal(rows.length, 2);
     assert.deepEqual(Array.from(rows, (row) => row[method === "getSapLeaveExportRows" ? 1 : 0]), ["A1", "A3"]);
   }
+});
+
+test("休例日有班別時，即使沒有簽到列也只匯出一次", async () => {
+  const [member] = members;
+  for (const hasDay of [false, true]) {
+    const result = await request("attendance-ledger-export", {}, member, {
+      attendance_days: hasDay ? [{ user_id: member.id, work_date: date, overtime_minutes: null }] : [],
+      schedule_entries: [{ member_id: member.id, work_date: date, shift_type_id: "shift", leave_type_id: "rest" }],
+      set_shift: [{ id: "shift", start_time: "08:00", end_time: "17:00" }],
+      set_leave: [{ id: "rest", code: "0047" }]
+    });
+    assert.equal(result.rows.length, 1);
+    assert.equal(result.rows[0].restDayScheduled, true);
+    assert.equal(result.rows[0].overtimeHours, null);
+  }
+});
+
+test("訂餐明細與金額包含第 1001 筆，同一天只扣一次群組補助", async () => {
+  const [member] = members;
+  const report = await request("meal-report-v2", {}, member, {
+    meal_settings: [{ id: groupId, company_subsidy: 60 }],
+    meal_orders: Array.from({ length: 1001 }, (_, id) => ({
+      id, user_id: member.id, order_date: date, group_id: groupId, product_id: id, unit_price: 80, quantity: 1
+    }))
+  });
+  assert.equal(report.details.length, 50);
+  assert.equal(report.exportDetails.length, 1001);
+  assert.equal(report.total, 1001);
+  assert.equal(report.totals.amount, 80080);
+  assert.equal(report.memberSummary[0].selfPay, 80020);
 });

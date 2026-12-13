@@ -99,7 +99,7 @@ async function getActor(ctx: any) {
   const userId = ctx.userClaims?.sub || ctx.userClaims?.id || "";
   if (!userId) throw new Error("請先登入");
   const result = await ctx.supabaseAdmin.from("set_employee")
-    .select("id,employee_code,full_name,hire_date,leave_date,deleted_at,home_department:set_departments!home_department_id(hidden_from_schedule)")
+    .select("id,employee_code,full_name,group_id,hire_date,leave_date,deleted_at,home_department:set_departments!home_department_id(hidden_from_schedule)")
     .eq("id", userId)
     .is("deleted_at", null)
     .single();
@@ -178,7 +178,7 @@ async function personalList(ctx: any, body: any, actor: any) {
     ctx.supabaseAdmin.from("attendance_attachments").select("work_date")
       .eq("owner_id", actor.id).eq("status", "ready").gte("work_date", fromDate).lte("work_date", toDate),
     fetchScheduleContext(ctx, fromDate, toDate, [actor.id]),
-    ctx.supabaseAdmin.from("meal_settings").select("daily_cutoff_time").eq("id", "default").maybeSingle()
+    ctx.supabaseAdmin.from("meal_settings").select("daily_cutoff_time").eq("id", actor.group_id).maybeSingle()
   ]);
   for (const result of [attendanceResult, mealResult, attachmentResult, mealSettingResult]) if (result.error) throw result.error;
   const attendance = new Map((attendanceResult.data || []).map((row: any) => [row.work_date, row]));
@@ -228,55 +228,18 @@ async function personalList(ctx: any, body: any, actor: any) {
   return { ok: true, records: records.slice(offset, offset + PAGE_SIZE), commonNotes, total: records.length, page, pageSize: PAGE_SIZE, fromDate, toDate, serverDate: today };
 }
 
-async function getOrCreateDay(ctx: any, userId: string, workDate: string) {
-  const current = await ctx.supabaseAdmin.from("attendance_days").select("*")
-    .eq("user_id", userId).eq("work_date", workDate).maybeSingle();
-  if (current.error) throw current.error;
-  if (current.data) return current.data;
-  const inserted = await ctx.supabaseAdmin.from("attendance_days")
-    .insert({ user_id: userId, work_date: workDate }).select("*").single();
-  if (inserted.error) throw inserted.error;
-  return inserted.data;
-}
-
-async function writeAudit(ctx: any, rowId: string, action: string, actorId: string, beforeData: any, afterData: any, reason = "") {
-  const result = await ctx.supabaseAdmin.from("attendance_audit_logs").insert({
-    attendance_day_id: rowId,
-    action,
-    changed_by: actorId,
-    before_data: beforeData,
-    after_data: afterData,
-    reason: String(reason || "")
-  });
-  if (result.error) throw result.error;
-}
-
 async function personalSave(ctx: any, body: any, actor: any) {
   const workDate = validDate(body?.workDate, "");
   if (!workDate || !employedOn(actor, workDate)) throw new Error("只能修改任職期間的簽到資料");
   const field = String(body?.field || "");
   if (!["overtimeHours", "note"].includes(field)) throw new Error("不支援的簽到欄位");
-  const old = await getOrCreateDay(ctx, actor.id, workDate);
-  if (old.reviewed_at) throw new Error("此日簽到紀錄已審，無法修改");
-  const update: any = {};
-  if (field === "overtimeHours") {
-    const overtimeMinutes = hoursToMinutes(body?.value);
-    if ((overtimeMinutes ?? 0) > 0 && !String(old.note || "").trim()) {
-      throw new Error("填寫加班時數時，備註為必填");
-    }
-    update.overtime_minutes = overtimeMinutes;
-  }
-  if (field === "note") {
-    const note = String(body?.value || "");
-    if ((old.overtime_minutes ?? 0) > 0 && !note.trim()) {
-      throw new Error("填寫加班時數時，備註為必填");
-    }
-    update.note = note;
-  }
-  const result = await ctx.supabaseAdmin.from("attendance_days").update(update).eq("id", old.id).select("*").single();
-  if (result.error) throw result.error;
-  await writeAudit(ctx, old.id, `employee_${field}`, actor.id, old, result.data);
-  return { ok: true, record: result.data };
+  const value = field === "note" ? { note: String(body?.value || "") } : { overtime_minutes: hoursToMinutes(body?.value) };
+  const result = await ctx.supabaseAdmin.rpc("write_attendance_days_v1", {
+    p_actor_id: actor.id, p_action: `employee_${field}`,
+    p_rows: [{ user_id: actor.id, work_date: workDate, ...value }]
+  });
+  if (result.error) throw new Error(result.error.message);
+  return { ok: true, record: result.data[0] };
 }
 
 export default {

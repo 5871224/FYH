@@ -134,6 +134,16 @@ function createMealOrderState() {
 
 function resetLoadedUserRuntimeState() {
   scheduleEditEnabled = false;
+  scheduleUndoStack = [];
+  scheduleRedoStack = [];
+  scheduleClipboard = null;
+  scheduleRangeSelection = null;
+  scheduleDragSelecting = false;
+  scheduleHeaderDragSelection = null;
+  scheduleSuppressNextCellClick = false;
+  scheduleHistoryBusy = false;
+  autoSchedulePreview = null;
+  mealPageTab = "order";
   currentMember = null;
   attendanceState = createAttendanceState();
   mealOrderState = createMealOrderState();

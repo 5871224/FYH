@@ -126,7 +126,13 @@ export default {
         getScheduleContext(ctx, visibleMemberIds, fromDate, toDate)
       ]);
 
-      const rows = ((attendanceRows || []) as any[]).map((row: any) => {
+      const recorded = new Set(attendanceRows.map((row: any) => scheduleKey(row.user_id, row.work_date)));
+      for (const [key, schedule] of scheduleContext.schedules) {
+        if (recorded.has(key) || !scheduleContext.shifts.has(schedule.shift_type_id)
+          || !isRestDayLeave(scheduleContext.leaves.get(schedule.leave_type_id))) continue;
+        attendanceRows.push({ user_id: schedule.member_id, work_date: schedule.work_date, regular_minutes: null, overtime_minutes: null });
+      }
+      const rows = attendanceRows.map((row: any) => {
         const member: any = memberMap.get(row.user_id) || {};
         const group: any = groupMap.get(String(member.group_id || "")) || {};
         const schedule: any = scheduleContext.schedules.get(scheduleKey(row.user_id, row.work_date)) || null;

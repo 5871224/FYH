@@ -197,37 +197,6 @@ function scheduleDisplay(context: any, userId: string, date: string) {
   };
 }
 
-async function getOrCreateDay(ctx: any, userId: string, workDate: string) {
-  const current = await ctx.supabaseAdmin.from("attendance_days").select("*")
-    .eq("user_id", userId).eq("work_date", workDate).maybeSingle();
-  if (current.error) throw current.error;
-  if (current.data) return current.data;
-  const memberResult = await ctx.supabaseAdmin.from("set_employee")
-    .select("group_id,home_department_id").eq("id", userId).single();
-  if (memberResult.error) throw memberResult.error;
-  const [groupResult, departmentResult] = await Promise.all([
-    memberResult.data.group_id ? ctx.supabaseAdmin.from("schedule_groups").select("name").eq("id", memberResult.data.group_id).maybeSingle() : Promise.resolve({ data: null, error: null }),
-    memberResult.data.home_department_id ? ctx.supabaseAdmin.from("set_departments").select("name").eq("id", memberResult.data.home_department_id).maybeSingle() : Promise.resolve({ data: null, error: null })
-  ]);
-  if (groupResult.error) throw groupResult.error;
-  if (departmentResult.error) throw departmentResult.error;
-  const inserted = await ctx.supabaseAdmin.from("attendance_days").insert({
-    user_id: userId, work_date: workDate, group_id: memberResult.data.group_id,
-    group_name_snapshot: groupResult.data?.name || "",
-    department_name_snapshot: departmentResult.data?.name || ""
-  }).select("*").single();
-  if (inserted.error) throw inserted.error;
-  return inserted.data;
-}
-
-async function writeAudit(ctx: any, rowId: string, action: string, actorId: string, beforeData: any, afterData: any, reason = "") {
-  const result = await ctx.supabaseAdmin.from("attendance_audit_logs").insert({
-    attendance_day_id: rowId, action, changed_by: actorId,
-    before_data: beforeData, after_data: afterData, reason: String(reason || "")
-  });
-  if (result.error) throw result.error;
-}
-
 async function ensureTargetAllowed(ctx: any, actor: any, userId: string) {
   const target = await ctx.supabaseAdmin.from("set_employee")
     .select("id,group_id,home_department_id,deleted_at").eq("id", userId).is("deleted_at", null).maybeSingle();
@@ -315,8 +284,12 @@ async function buildReviewRows(ctx: any, body: any, actor: any, exportOnly = fal
     ? issueType
     : (issueType && availableIssueTypeSet.has(issueType) ? issueType : "");
   const rows: any[] = [];
-
-  for (const date of datesBetween(fromDate, toDate)) {
+  const dates = datesBetween(fromDate, toDate);
+  if (sortDirection === "desc") dates.reverse();
+  members.sort((a: any, b: any) => String(a.employee_code).localeCompare(String(b.employee_code)));
+  const offset = (page - 1) * PAGE_SIZE;
+  let total = 0;
+  for (const date of dates) {
     for (const member of members) {
       if (effectiveMemberId && member.id !== effectiveMemberId) continue;
       if (!employedOn(member, date)) continue;
@@ -327,6 +300,8 @@ async function buildReviewRows(ctx: any, body: any, actor: any, exportOnly = fal
       const schedule = scheduleDisplay(scheduleContext, member.id, date);
       const currentIssues = attendanceIssues(current || { work_date: date }, schedule.shift, date, today, currentMinutes);
       if (effectiveIssueType && effectiveIssueType !== "__all__" && !currentIssues.includes(effectiveIssueType)) continue;
+      total += 1;
+      if (!exportOnly && !includeAllRows && (total <= offset || total > offset + PAGE_SIZE)) continue;
       const departmentId = schedule.schedule?.support_department_id || member.home_department_id || "";
       const groupName = current?.group_name_snapshot || groupNames.get(member.group_id) || "";
       rows.push({
@@ -347,13 +322,6 @@ async function buildReviewRows(ctx: any, body: any, actor: any, exportOnly = fal
       });
     }
   }
-  rows.sort((a, b) => {
-    const dateCompare = sortDirection === "asc"
-      ? String(a.work_date).localeCompare(String(b.work_date))
-      : String(b.work_date).localeCompare(String(a.work_date));
-    return dateCompare || String(a.employee_code).localeCompare(String(b.employee_code));
-  });
-  const offset = exportOnly ? 0 : (page - 1) * PAGE_SIZE;
   return {
     ok: true,
     members: availableMembers.map((member: any) => ({ id: member.id, employee_code: member.employee_code, full_name: member.full_name, group_id: member.group_id })),
@@ -362,8 +330,7 @@ async function buildReviewRows(ctx: any, body: any, actor: any, exportOnly = fal
       .map((department: any) => ({ id: department.id, name: department.name || "", group_id: department.group_id })),
     issueTypes: availableIssueTypes,
     commonNotes,
-    rows: exportOnly || includeAllRows ? rows : rows.slice(offset, offset + PAGE_SIZE),
-    total: rows.length, page, pageSize: exportOnly ? rows.length : PAGE_SIZE
+    rows, total, page, pageSize: exportOnly || includeAllRows ? rows.length : PAGE_SIZE
   };
 }
 
@@ -393,23 +360,28 @@ async function reviewSave(ctx: any, body: any, actor: any) {
   const workDate = validDate(body?.workDate, "");
   if (!userId || !workDate) throw new Error("缺少人員或日期");
   const target = await ensureTargetAllowed(ctx, actor, userId);
-  const old = await getOrCreateDay(ctx, userId, workDate);
+  const existing = await ctx.supabaseAdmin.from("attendance_days").select("updated_at,clock_in_location,clock_out_location")
+    .eq("user_id", userId).eq("work_date", workDate).maybeSingle();
+  if (existing.error) throw existing.error;
+  const old = existing.data || {};
   const clockInAt = timeToIso(workDate, body?.clockInTime);
   const clockOutAt = timeToIso(workDate, body?.clockOutTime);
   const update: any = {
     clock_in_at: clockInAt, clock_out_at: clockOutAt,
     regular_minutes: hoursToMinutes(body?.regularHours),
     overtime_minutes: hoursToMinutes(body?.overtimeHours),
-    note: String(body?.note || ""), reviewed_at: null, reviewed_by: null
+    note: String(body?.note || "")
   };
   [update.clock_in_location, update.clock_out_location] = await Promise.all([
     resolveAdminClockLocation(ctx, target, body?.clockInLocationDepartmentId, old.clock_in_location, clockInAt),
     resolveAdminClockLocation(ctx, target, body?.clockOutLocationDepartmentId, old.clock_out_location, clockOutAt)
   ]);
-  const result = await ctx.supabaseAdmin.from("attendance_days").update(update).eq("id", old.id).select("*").single();
-  if (result.error) throw result.error;
-  await writeAudit(ctx, old.id, "admin_edit", actor.id, old, result.data, body?.reason);
-  return { ok: true, record: result.data };
+  const result = await ctx.supabaseAdmin.rpc("write_attendance_days_v1", {
+    p_actor_id: actor.id, p_action: "admin_edit", p_reason: String(body?.reason || ""),
+    p_rows: [{ user_id: userId, work_date: workDate, group_id: target.group_id, updated_at: old.updated_at, ...update }]
+  });
+  if (result.error) throw new Error(result.error.message);
+  return { ok: true, record: result.data[0] };
 }
 
 function parseReviewToken(token: unknown) {
@@ -434,91 +406,13 @@ async function reviewSet(ctx: any, body: any, actor: any) {
     return { ok: true, changed: 0, reviewed, reviewedAt: null, records: [] };
   }
 
-  const userIds = [...new Set(targets.map((target) => target.userId))];
-  const workDates = [...new Set(targets.map((target) => target.workDate))];
-  const [allowedGroupIds, targetResult] = await Promise.all([
-    applicableGroupIds(ctx, actor),
-    ctx.supabaseAdmin.from("set_employee")
-      .select("id,group_id,home_department_id,deleted_at")
-      .in("id", userIds).is("deleted_at", null)
-  ]);
-  if (targetResult.error) throw targetResult.error;
-  const allowedGroups = new Set<string>(allowedGroupIds.map(String));
-  const targetMembers = new Map<string, any>((targetResult.data || []).map((row: any) => [String(row.id), row]));
-  for (const userId of userIds) {
-    const member = targetMembers.get(userId);
-    if (!member) throw new Error("找不到人員");
-    if (!allowedGroups.has(String(member.group_id || ""))) throw new Error("此角色不可審核該群組");
-  }
-
-  const attendanceResult = await ctx.supabaseAdmin.from("attendance_days")
-    .select("*").in("user_id", userIds).in("work_date", workDates);
-  if (attendanceResult.error) throw attendanceResult.error;
-  const dayByKey = new Map<string, any>((attendanceResult.data || [])
-    .map((row: any) => [rowKey(row.user_id, row.work_date), row]));
-  const missingTargets = targets.filter((target) => !dayByKey.has(target.key));
-
-  if (missingTargets.length) {
-    const groupIds = [...new Set<string>(missingTargets
-      .map((target) => String(targetMembers.get(target.userId)?.group_id || ""))
-      .filter(Boolean))];
-    const departmentIds = [...new Set<string>(missingTargets
-      .map((target) => String(targetMembers.get(target.userId)?.home_department_id || ""))
-      .filter(Boolean))];
-    const [groupResult, departmentResult] = await Promise.all([
-      groupIds.length
-        ? ctx.supabaseAdmin.from("schedule_groups").select("id,name").in("id", groupIds)
-        : Promise.resolve({ data: [], error: null }),
-      departmentIds.length
-        ? ctx.supabaseAdmin.from("set_departments").select("id,name").in("id", departmentIds)
-        : Promise.resolve({ data: [], error: null })
-    ]);
-    if (groupResult.error) throw groupResult.error;
-    if (departmentResult.error) throw departmentResult.error;
-    const groupNames = new Map<string, string>((groupResult.data || []).map((row: any) => [String(row.id), String(row.name || "")]));
-    const departmentNames = new Map<string, string>((departmentResult.data || []).map((row: any) => [String(row.id), String(row.name || "")]));
-    const insertRows = missingTargets.map((target) => {
-      const member = targetMembers.get(target.userId);
-      const groupId = String(member?.group_id || "");
-      const departmentId = String(member?.home_department_id || "");
-      return {
-        user_id: target.userId,
-        work_date: target.workDate,
-        group_id: groupId || null,
-        group_name_snapshot: groupNames.get(groupId) || "",
-        department_name_snapshot: departmentNames.get(departmentId) || ""
-      };
-    });
-    const insertedResult = await ctx.supabaseAdmin.from("attendance_days").insert(insertRows).select("*");
-    if (insertedResult.error) throw insertedResult.error;
-    for (const row of insertedResult.data || []) {
-      dayByKey.set(rowKey(row.user_id, row.work_date), row);
-    }
-  }
-
-  const beforeRows = targets.map((target) => dayByKey.get(target.key)).filter(Boolean);
-  if (beforeRows.length !== targets.length) throw new Error("部分簽到紀錄建立失敗");
-  const dayIds = beforeRows.map((row: any) => row.id);
-  const reviewedAt = reviewed ? new Date().toISOString() : null;
-  const update = reviewed
-    ? { reviewed_at: reviewedAt, reviewed_by: actor.id }
-    : { reviewed_at: null, reviewed_by: null };
-  const updateResult = await ctx.supabaseAdmin.from("attendance_days")
-    .update(update).in("id", dayIds).select("*");
-  if (updateResult.error) throw updateResult.error;
-  const updatedRows = updateResult.data || [];
-  if (updatedRows.length !== dayIds.length) throw new Error("部分簽到紀錄更新失敗");
-  const updatedById = new Map<string, any>(updatedRows.map((row: any) => [String(row.id), row]));
-  const auditRows = beforeRows.map((old: any) => ({
-    attendance_day_id: old.id,
-    action: reviewed ? "reviewed" : "returned",
-    changed_by: actor.id,
-    before_data: old,
-    after_data: updatedById.get(String(old.id)) || old,
-    reason: String(body?.reason || "")
-  }));
-  const auditResult = await ctx.supabaseAdmin.from("attendance_audit_logs").insert(auditRows);
-  if (auditResult.error) throw auditResult.error;
+  const result = await ctx.supabaseAdmin.rpc("write_attendance_days_v1", {
+    p_actor_id: actor.id, p_action: reviewed ? "reviewed" : "returned", p_reason: String(body?.reason || ""),
+    p_rows: targets.map(({ userId, workDate }) => ({ user_id: userId, work_date: workDate }))
+  });
+  if (result.error) throw new Error(result.error.message);
+  const updatedRows = result.data;
+  const reviewedAt = updatedRows[0]?.reviewed_at || null;
 
   return {
     ok: true,

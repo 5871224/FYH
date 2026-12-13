@@ -19,8 +19,6 @@
   let currentSession = null;
   let currentProfile = null;
   // A single in-memory snapshot makes page navigation independent from network latency.
-  const reviewListCache = new Map();
-  const REVIEW_CACHE_TTL_MS = 5 * 60 * 1000;
 
       function compactExportDate(value) {
     return String(value || "").replace(/[^0-9]/g, "").slice(0, 8);
@@ -175,7 +173,6 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
       clearTimeout(sessionIdleTimer);
       sessionIdleTimer = null;
     }
-    reviewListCache.clear();
     localStorage.removeItem(sessionStorageKey);
     sessionStorage.removeItem(sessionStorageKey);
   }
@@ -280,7 +277,7 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
       })
     });
     if (!response.ok) {
-      throw new Error(await readError(response));
+      throw Object.assign(new Error(await readError(response)), { status: response.status });
     }
     if (response.status === 204) {
       return null;
@@ -774,42 +771,14 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
   async function savePersonalAttendanceDay(payload = {}) {
     ensureSignedIn();
     const result = await requestFunction("attendance-ledger", { action: "personal_save", ...payload });
-    reviewListCache.clear();
     return result;
   }
 
   async function getAttendanceReviewList(filters = {}) {
     ensureSignedIn();
-    const key = JSON.stringify([
-      currentSession?.user?.id || "", filters.fromDate || "", filters.toDate || "",
-      filters.groupId || "", filters.memberId || "", filters.issueType || "",
-      filters.status || "unreviewed"
-    ]);
-    let cached = reviewListCache.get(key);
-    if (!cached || Date.now() - cached.fetchedAt >= REVIEW_CACHE_TTL_MS) {
-      const request = requestFunction(
-        "attendance-review-groups",
-        { action: "review_list", ...filters, page: 1, includeAllRows: true },
-        { retryTransientOnce: true }
-      );
-      cached = { fetchedAt: Date.now(), request };
-      reviewListCache.clear();
-      reviewListCache.set(key, cached);
-      request.catch(() => { if (reviewListCache.get(key) === cached) reviewListCache.delete(key); });
-    }
-    const result = await cached.request;
-    const rows = Array.isArray(result.rows) ? result.rows : [];
-    const sortDirection = filters.sortDirection === "asc" ? "asc" : "desc";
-    const sorted = [...rows].sort((a, b) => {
-      const dateCompare = sortDirection === "asc"
-        ? String(a.work_date).localeCompare(String(b.work_date))
-        : String(b.work_date).localeCompare(String(a.work_date));
-      return dateCompare || String(a.employee_code).localeCompare(String(b.employee_code));
-    });
-    const pageSize = 50;
-    const pages = Math.max(1, Math.ceil(sorted.length / pageSize));
-    const page = Math.min(pages, Math.max(1, Math.trunc(Number(filters.page) || 1)));
-    return { ...result, rows: sorted.slice((page - 1) * pageSize, page * pageSize), total: sorted.length, page, pageSize };
+    return requestFunction("attendance-review-groups", {
+      ...filters, action: "review_list", includeAllRows: filters.includeAllRows === true
+    }, { retryTransientOnce: true });
   }
 
   async function saveAttendanceCommonNotes(payload = {}) {
@@ -820,14 +789,12 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
   async function saveAttendanceReviewRecord(payload = {}) {
     ensureSignedIn();
     const result = await requestFunction("attendance-review-groups", { action: "review_save", ...payload });
-    reviewListCache.clear();
     return result;
   }
 
   async function setAttendanceReviewed(payload = {}) {
     ensureSignedIn();
     const result = await requestFunction("attendance-review-groups", { action: "review_set", ...payload });
-    reviewListCache.clear();
     return result;
   }
 
@@ -866,27 +833,27 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
     return requestFunction("meal-cancel-v2", {});
   }
 
-  async function getMealAdminSettings() {
+  async function getMealAdminSettings(groupId) {
     ensureSignedIn();
     return requestFunction("meal-order", {
-      action: "admin_settings"
+      action: "admin_settings", groupId
     });
   }
 
   async function saveMealAdminSettings(payload = {}) {
     ensureSignedIn();
     return requestFunction("meal-order", {
-      action: "save_admin_settings",
+      action: "save_admin_settings", groupId: payload.groupId,
       products: Array.isArray(payload.products) ? payload.products : [],
       dailyCutoffTime: payload.dailyCutoffTime || "10:30",
       companySubsidy: Number(payload.companySubsidy)
     });
   }
 
-  async function deleteMealProduct(productId) {
+  async function deleteMealProduct(productId, groupId) {
     ensureSignedIn();
     return requestFunction("meal-order", {
-      action: "delete_admin_product",
+      action: "delete_admin_product", groupId,
       productId: String(productId || "")
     });
   }
@@ -930,17 +897,18 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
 
     
   
-  async function loadScheduleExportRows(startDate, endDate) {
+  async function loadScheduleExportRows(startDate, endDate, groupId = null) {
     ensureSignedIn();
     const normalizedStart = nullableDate(startDate);
     const normalizedEnd = nullableDate(endDate);
     if (!normalizedStart || !normalizedEnd || normalizedStart > normalizedEnd) {
       throw new Error("匯出日期範圍不正確");
     }
-    return callRpc("get_schedule_export_rows_v2", {
+    return callRpcAllRows("get_schedule_export_rows_v2", {
+      p_group_id: groupId,
       p_start_date: normalizedStart,
       p_end_date: normalizedEnd
-    }, { auth: true }) || [];
+    });
   }
 
   function mapShiftRows(rows = []) {
@@ -1216,7 +1184,22 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
     async function saveScheduleEntryRows(rows) {
     const entries = (Array.isArray(rows) ? rows : []).filter((row) => row?.member_id && row?.work_date);
     if (!entries.length) return [];
-    return callRpc("save_schedule_entries_v3", { entries }) || [];
+    const session = currentSession;
+    try {
+      return await callRpc("save_schedule_entries_v3", { entries }) || [];
+    } catch (error) {
+      if (session !== currentSession || !(error instanceof TypeError || error instanceof SyntaxError || error.status >= 500)) throw error;
+      // 斷線時可能已提交。重讀受影響的日期並比對，不自動重送寫入。
+      const dates = entries.map(row => row.work_date).sort();
+      const expected = mapScheduleRows(entries);
+      const loaded = await loadScheduleEntries({ startDate: dates[0], endDate: dates.at(-1) })
+        .catch(() => { throw new Error("連線中斷，儲存結果未確認，請重新載入班表"); });
+      if (session !== currentSession || entries.some(row => {
+        const key = makeScheduleKey(row.member_id, row.work_date);
+        return JSON.stringify(expected[key]) !== JSON.stringify(loaded.schedule[key]);
+      })) throw new Error("班表寫入結果與預期不符，請重新載入確認");
+      return entries.filter(row => !row.delete_entry);
+    }
   }
 
 
@@ -1333,10 +1316,13 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
   async function getScheduleArchiveRanges() { return callRpc("get_schedule_archive_ranges_v1", {}) || []; }
   async function saveScheduleGroup(group) {
     const result = await callRpc("save_schedule_group_v1", { p_group: group });
-    await saveVietnameseLabel("group", result?.group?.id || group?.id, group?.nameVi || "");
+    if (Object.hasOwn(group, "nameVi")) await saveVietnameseLabel("group", result?.group?.id || group?.id, group?.nameVi || "");
     return result;
   }
-  async function deleteScheduleGroup(groupId, confirmName) { return callRpc("delete_schedule_group_v1", { p_group_id: groupId, p_confirm_name: confirmName }); }
+  async function previewScheduleImpact(groupId, startDate = null, endDate = null) {
+    return callRpc("preview_schedule_impact_v1", { p_group_id: groupId, p_start_date: startDate, p_end_date: endDate });
+  }
+  async function deleteScheduleGroup(groupId, confirmName, expected) { return callRpc("delete_schedule_group_v1", { p_group_id: groupId, p_confirm_name: confirmName, p_expected: expected }); }
   async function reorderScheduleGroups(groupIds) { return callRpc("reorder_schedule_groups_v1", { p_group_ids: groupIds }); }
   async function saveAccessRole(role) {
     return requestFunction("access-control", { action: "saveRole", role });
@@ -1348,9 +1334,8 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
     return requestFunction("access-control", { action: "reorderRoles", roleIds });
   }
 
-  async function validateMemberGroupChange(employeeCode, groupId) { return callRpc("validate_member_group_change_v1", { p_employee_code: employeeCode, p_new_group_id: groupId }); }
   async function getScheduleArchives(groupId = null) { return callRpc("get_schedule_archives_v1", { p_group_id: groupId }); }
-  async function archiveSchedule(groupId, startDate, endDate) { return callRpc("archive_schedule_v1", { p_group_id: groupId, p_start_date: startDate, p_end_date: endDate }); }
+  async function archiveSchedule(groupId, startDate, endDate, expected) { return callRpc("archive_schedule_v1", { p_group_id: groupId, p_expected: expected, p_start_date: startDate, p_end_date: endDate }); }
   async function unarchiveSchedule(archiveId) { return callRpc("unarchive_schedule_v1", { p_archive_id: archiveId }); }
   async function getScheduleArchiveDetail(archiveId) { return callRpc("get_schedule_archive_detail_v1", { p_archive_id: archiveId }); }
 
@@ -1681,12 +1666,12 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
     deleteScheduleCondition,
     getScheduleArchiveRanges,
     saveScheduleGroup,
+    previewScheduleImpact,
     deleteScheduleGroup,
     reorderScheduleGroups,
     saveAccessRole,
     deleteAccessRole,
     reorderAccessRoles,
-    validateMemberGroupChange,
     getScheduleArchives,
     archiveSchedule,
     unarchiveSchedule,

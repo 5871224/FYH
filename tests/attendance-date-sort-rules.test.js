@@ -22,7 +22,7 @@ test("個人記錄與簽到審核預設日期降冪並可切換", () => {
   assert.match(events, /dataset\.recordDateSort === "personal"/);
   assert.match(events, /dataset\.recordDateSort === "review"/);
   assert.match(ledger, /sortDirection === "asc" \? a\.localeCompare\(b\) : b\.localeCompare\(a\)/);
-  assert.match(review, /const dateCompare = sortDirection === "asc"/);
+  assert.match(review, /sortDirection === "desc"\) dates.reverse/);
 });
 
 test("正常異常欄留白，只有異常才顯示文字", () => {

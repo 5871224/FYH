@@ -25,7 +25,7 @@ test("新增或更新班表必須取得伺服器實際寫入確認", () => {
 test("直接修改班表失敗時回復該格原始狀態", () => {
   const interaction = read("src/renderer/renderer-schedule-interaction.js");
   assert.match(interaction, /deleteEntry: !slot/);
-  assert.match(interaction, /discardLastScheduleUndoSnapshot\(\)/);
+  assert.ok(interaction.indexOf("await finishScheduleCellMutation(memberId, dateString)") < interaction.indexOf("rememberScheduleUndoSnapshot([key], previousSchedule)"));
   assert.match(interaction, /state\.schedule\[key\] = deepClone\(previousSchedule\[key\]\)/);
   assert.match(interaction, /delete state\.schedule\[key\]/);
 });

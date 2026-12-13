@@ -2,3 +2,4 @@ node_modules/
 *.log
 tmp_web_stdout.log
 tmp_web_stderr.log
+supabase/.temp/

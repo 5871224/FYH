@@ -86,7 +86,7 @@ async function managerList(ctx:any,actor:any,body:any){
   if(people.error)throw people.error;
   const valid=(people.data||[]).filter((p:any)=>!p.home_department?.hidden_from_schedule);
   if(!valid.length)return {rows:[],total:0,page,pageSize:50,usage:u};
-  const names=new Map(valid.map((p:any)=>[p.id,p]));
+  const names=new Map<string,any>(valid.map((p:any)=>[p.id,p]));
   const q=ctx.supabaseAdmin.from("attendance_attachments")
     .select("id,owner_id,work_date,original_name,description,mime_type,size_bytes,created_at",{count:"exact"})
     .eq("status","ready").in("owner_id",valid.map((p:any)=>p.id))
@@ -202,29 +202,18 @@ async function edit(ctx:any,actor:any,body:any){
   return {ok:true};
 }
 async function remove(ctx:any,actor:any,body:any){
-  const ids=[...new Set((Array.isArray(body.ids)?body.ids:[]).map(String))].slice(0,MAX_BATCH);
+  const ids=[...new Set<string>((Array.isArray(body.ids)?body.ids:[]).map(String))].slice(0,MAX_BATCH);
   if(!ids.length)throw new Error("請先勾選檔案");
   const outcomes=[];
   for(const id of ids){
     try {
-      const row=await getRow(ctx,id);
-      if(row.owner_id===actor.id){
-        const privileged=await hasGroupPermission(ctx,actor.id,(await targetOf(ctx,row.owner_id)).group_id,"attendance_review");
-        if(!privileged)await unreviewed(ctx,actor.id,row.work_date);
-      }else{
-        const target=await targetOf(ctx,row.owner_id);
-        if(!await hasGroupPermission(ctx,actor.id,target.group_id,"attendance_review"))throw new Error("沒有刪除權限");
-      }
-      const deleted=await ctx.supabaseAdmin.storage.from(BUCKET).remove([row.storage_path]);
-      if(deleted.error)throw deleted.error;
-      const updated=await ctx.supabaseAdmin.from("attendance_attachments").update({
-        status:"deleted",deleted_at:new Date().toISOString(),deleted_by:actor.id
-      }).eq("id",id).eq("status","ready");
-      if(updated.error)throw updated.error;
+      const result=await ctx.supabaseAdmin.rpc("delete_attendance_attachment_v1",{p_actor_id:actor.id,p_id:id});
+      if(result.error)throw new Error(result.error.message);
       outcomes.push({id,ok:true});
     }catch(e){outcomes.push({id,ok:false,error:e instanceof Error?e.message:"刪除失敗"});}
   }
-  return {results:outcomes,usage:await usage(ctx)};
+  const cleanupPending=await cleanupDeletedMemberAttachments(ctx.supabaseAdmin);
+  return {results:outcomes,cleanupPending,usage:await usage(ctx)};
 }
 export default {
   fetch:withSupabase({auth:"user"},async(req,ctx)=>{
@@ -240,7 +229,7 @@ export default {
           const review=await ctx.supabaseAdmin.from("attendance_days").select("reviewed_at")
             .eq("user_id",ownerId).eq("work_date",date).maybeSingle();
           if(review.error)throw review.error;
-          const canEdit=ownerId===actor.id&&!review.data?.reviewed_at
+          const canEdit=ownerId===actor.id&&!(review.data as { reviewed_at?: string } | null)?.reviewed_at
             &&isProfileEmployedOn(actor,date)&&date<=taipeiDateString();
           return Response.json({rows:await rowsForDay(ctx,ownerId,date),canEdit});}
         case "counts":return Response.json(await countRows(ctx,actor,body));

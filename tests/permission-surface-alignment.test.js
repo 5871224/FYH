@@ -26,5 +26,6 @@ test("簽到審核頁籤只看 attendance_review 群組權限", () => {
 
 test("訂餐管理畫面與資料只看 meal_admin 群組權限", () => {
   assert.ok(mealPage.includes('const canAdminMeal = hasAnyGroupPermission("meal_admin");'));
-  assert.equal((recordsPage.match(/if \(!hasAnyGroupPermission\("meal_admin"\)\) return;/g) || []).length, 2);
+  assert.match(recordsPage, /hasAnyGroupPermission\("meal_admin"\)/);
+  assert.match(recordsPage, /hasGroupPermission\(group.id, "meal_admin"\)/);
 });

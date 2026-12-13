@@ -10,7 +10,8 @@ function renderHomeDashboard() {
     return;
   }
   const actorGroup = getActorGroup();
-  const showMeal = actorGroup?.mealEnabled && actorGroup?.status === "active";
+  const canOrder = actorGroup?.mealEnabled && actorGroup?.status === "active";
+  const showMeal = canOrder || hasAnyGroupPermission("meal_admin");
   homeCard.innerHTML = `
     <header class="home-topbar">
       <div class="home-brand-mark">
@@ -46,7 +47,7 @@ function renderHomeDashboard() {
       </button>
       ${showMeal ? `<button class="home-action-card" type="button" data-home-action="meal">
         <span class="home-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><g transform="rotate(-40 12 12)"><ellipse cx="7" cy="5.5" rx="3" ry="4.25"></ellipse><path d="M7 9.7V21"></path></g><g transform="rotate(40 12 12)"><path d="M14 2v7c0 2 1.3 3 3 3s3-1 3-3V2M17 2v19"></path></g></svg></span>
-        <span class="home-action-title">訂餐</span>
+        <span class="home-action-title">${canOrder ? "訂餐" : "訂餐管理"}</span>
       </button>` : ""}
       <button class="home-action-card" type="button" data-home-action="records">
         <span class="home-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 6.5V12l4.5 2.7"></path></svg></span>
@@ -72,6 +73,7 @@ function renderMealPage() {
     return;
   }
   const canAdminMeal = hasAnyGroupPermission("meal_admin");
+  const canOrder = getActorGroup()?.mealEnabled && getActorGroup()?.status === "active";
   const status = mealOrderState.status;
   const products = status?.products || [];
   const showEmptyProducts = Boolean(status) && !mealOrderState.loading && products.length === 0;
@@ -104,7 +106,7 @@ function renderMealPage() {
     </div>
     ${canAdminMeal ? `
       <div class="meal-tabs" role="tablist" aria-label="訂餐頁分頁">
-        <button class="ghost-btn page-tab-btn ${mealPageTab === "order" ? "active" : ""}" type="button" role="tab" aria-selected="${mealPageTab === "order" ? "true" : "false"}" data-meal-tab="order">今日訂餐</button>
+        ${canOrder ? `<button class="ghost-btn page-tab-btn ${mealPageTab === "order" ? "active" : ""}" type="button" role="tab" aria-selected="${mealPageTab === "order" ? "true" : "false"}" data-meal-tab="order">今日訂餐</button>` : ""}
         <button class="ghost-btn page-tab-btn ${mealPageTab === "stats" ? "active" : ""}" type="button" role="tab" aria-selected="${mealPageTab === "stats" ? "true" : "false"}" data-meal-tab="stats">訂餐統計</button>
         <button class="ghost-btn page-tab-btn ${mealPageTab === "settings" ? "active" : ""}" type="button" role="tab" aria-selected="${mealPageTab === "settings" ? "true" : "false"}" data-meal-tab="settings">訂餐設定</button>
       </div>

@@ -28,7 +28,8 @@ async function request(baseUrl, anonKey, pathname) {
 
 async function assertNoAnonymousRows(baseUrl, anonKey, table) {
   const response = await request(baseUrl, anonKey, `/rest/v1/${table}?select=id&limit=1`);
-  if (!response.ok) return;
+  if (response.status === 401 || response.status === 403) return;
+  if (!response.ok) throw new Error(`${table} 匿名讀取檢查失敗 HTTP ${response.status}`);
   const rows = await response.json();
   if (Array.isArray(rows) && rows.length === 0) return;
   throw new Error(`匿名使用者仍可讀取 ${table}`);

@@ -17,7 +17,7 @@ test("簽到審核列印 A4 直式且可設定每頁筆數", () => {
   assert.match(actions, /ATTENDANCE_REVIEW_PRINT_DEFAULT_PAGE_SIZE = 40/);
   assert.match(actions, /data-attendance-review-print-page-size/);
   assert.match(actions, /attendanceReviewPrintPageStyle/);
-  assert.match(actions, /getAttendanceReviewList\(\{ \.\.\.filters, page: 1 \}\)/);
+  assert.match(actions, /getAttendanceReviewList\(\{ \.\.\.filters, page: 1, includeAllRows: true \}\)/);
   assert.match(actions, /for \(let page = 2; page <= pageCount; page \+= 1\)/);
   assert.match(actions, /@page\{size:A4 portrait;margin:0\}/);
   assert.match(actions, /--attendance-review-print-row-height/);

@@ -43,7 +43,7 @@ test("每日簽到與訂餐後端只使用新資料模型", () => {
   }
   assert.equal(clock.includes('.from("attendance_days")'), true);
   assert.equal(ledger.includes('.from("attendance_days")'), true);
-  assert.equal(ledger.includes('.from("attendance_audit_logs")'), true);
+  assert.equal(ledger.includes('.rpc("write_attendance_days_v1"'), true);
   assert.equal(exportApi.includes('.from("attendance_days")'), true);
   assert.equal(meal.includes('.from("attendance_days")'), true);
   assert.equal(meal.includes("clock_in_location?.departmentId"), true);

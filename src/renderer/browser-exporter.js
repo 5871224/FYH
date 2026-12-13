@@ -1197,11 +1197,15 @@
         employeeName: row.employeeName || "",
         employeeCode: row.employeeCode || "",
         dates: new Set(),
+        subsidy: 0,
         amount: 0
       };
       const quantity = Number(row.quantity || 0);
       const amount = Number(row.amount ?? (quantity * Number(row.unitPrice || 0))) || 0;
-      if (quantity > 0 && row.date) current.dates.add(row.date);
+      if (quantity > 0 && row.date && !current.dates.has(row.date)) {
+        current.dates.add(row.date);
+        current.subsidy += Number(row.companySubsidy || companySubsidy);
+      }
       current.amount += amount;
       if (!current.employeeName && row.employeeName) current.employeeName = row.employeeName;
       if (!current.employeeCode && row.employeeCode) current.employeeCode = row.employeeCode;
@@ -1210,7 +1214,7 @@
     return [...employees.values()].map((row) => ({
       employeeName: row.employeeName,
       employeeCode: row.employeeCode,
-      lunchAmount: row.amount - row.dates.size * companySubsidy,
+      lunchAmount: row.amount - row.subsidy,
       lunchCount: row.dates.size
     })).sort((a, b) => (
       String(a.employeeName).localeCompare(String(b.employeeName), "zh-Hant")

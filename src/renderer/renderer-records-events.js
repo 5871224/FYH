@@ -38,6 +38,10 @@ function bindRecordsEvents() {
       scheduleRecordsReload("personal", loadRecordsPage);
       return;
     }
+    if (target.dataset.mealSettingsGroup !== undefined) {
+      void loadMealAdminSettings(true, target.value);
+      return;
+    }
     if (target.dataset.mealReportFilter !== undefined) {
       recordsState.mealFilters[target.dataset.mealReportFilter] = target.value || "";
       recordsState.mealPage = 1;

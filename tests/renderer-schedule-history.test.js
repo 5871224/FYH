@@ -39,11 +39,11 @@ test("復原與重做按鈕應依堆疊及權限狀態停用", () => {
 test("復原應將目前班表推入重做堆疊並還原目標快照", async () => {
   let restored = null;
   const { api, context } = evaluateHistory({ restoreScheduleSnapshot: async (value) => { restored = value; return true; } });
-  context.state.schedule = { current: true };
+  context.state.schedule = { previous: "edited", laterPeriod: true };
   context.scheduleUndoStack.push({ previous: true });
   assert.equal(await api.undoSchedule(), true);
   assert.deepEqual(JSON.parse(JSON.stringify(restored)), { previous: true });
-  assert.deepEqual(JSON.parse(JSON.stringify(context.scheduleRedoStack[0])), { current: true });
+  assert.deepEqual(JSON.parse(JSON.stringify(context.scheduleRedoStack[0])), { previous: "edited" });
 });
 
 test("班表歷程控制應由正式互動模組提供而非覆蓋函式", () => {

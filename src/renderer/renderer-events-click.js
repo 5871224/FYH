@@ -148,8 +148,10 @@ function bindDelegatedClickEvents() {
       }
       if (target.dataset.homeAction === "meal") {
         appView = "meal";
-        mealPageTab = "order";
-        await loadTodayMealOrder();
+        const group = getActorGroup();
+        mealPageTab = group?.mealEnabled && group.status === "active" ? "order" : "stats";
+        if (mealPageTab === "stats") await loadMealReport();
+        else await loadTodayMealOrder();
         return;
       }
       if (target.dataset.homeAction === "records") {

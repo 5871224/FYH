@@ -50,8 +50,8 @@ FYH/
 │  └─ renderer/                       # 前端唯一正式原始碼
 │     └─ css/                         # CSS 正式模組
 ├─ supabase/
-│  ├─ 001_current_schema.sql          # 全新環境完整正式結構
-│  ├─ 002_current_updates.sql         # 仍有效且可重複執行的正式更新
+│  ├─ 001_current_schema.sql          # 歷史結構參考，禁止執行
+│  ├─ 002_current_updates.sql         # 歷史結構參考，禁止執行
 │  ├─ migrations/                     # 正式環境增量部署 migration
 │  └─ functions/                      # 正式 Edge Function 原始碼
 ├─ tests/
@@ -64,16 +64,9 @@ FYH/
 
 專案只維護三份正式 Markdown：`規格書.md`、`AGENTS.md`、`README.md`。不另設 PR 模板或子目錄 README 保存開發規則，避免規則分散與不同步。
 
-## 資料庫建置與 migration
+## 資料庫增量更新
 
-全新資料庫固定依序執行：
-
-```text
-1. supabase/001_current_schema.sql
-2. supabase/002_current_updates.sql
-```
-
-`supabase/migrations/` 用於正式環境增量部署，不是第二套 fresh-install 規格；任何 migration 完成後，最終正式狀態也必須反映回 canonical SQL。
+保留現有資料庫。先核對遠端部署紀錄、實際函式與資料表，只套用本次尚未部署的 `supabase/migrations/` 更新。歷史 SQL 不用於部署，亦不可整批重播 migration。部署前先在隔離的現有結構副本執行更新與 `tests/data-consistency.sql`，該測試結束時會回滾。
 
 ## Canonical 權限模型
 
@@ -141,6 +134,7 @@ FYH/
 - `attendance-clock`：本人打卡。
 - `attendance-ledger`：本人簽到簿資料。
 - `attendance-ledger-export`：簽到資料正式匯出。
+- `attendance-attachments`：簽到附件與清理佇列。
 - `attendance-review-groups`：依逐群組 `attendance_review` 進行簽到審核。
 - `meal-order`：本人訂餐與訂餐管理操作。
 - `meal-report-v2`：依逐群組 `meal_admin` 產生訂餐報表。
@@ -208,7 +202,7 @@ node --test tests/schedule-group-period-loading.test.js
 | HTML、前端功能與互動 | `src/renderer/` |
 | CSS | `src/renderer/css/` |
 | 資料庫、RLS、RPC | `supabase/*.sql` |
-| 正式環境增量 SQL | `supabase/migrations/`，完成後同步 canonical SQL |
+| 正式環境增量 SQL | `supabase/migrations/`，按部署紀錄逐次套用 |
 | 後端 API | `supabase/functions/` |
 | 建置與驗證 | `scripts/` |
 | 測試 | `tests/` |
@@ -223,6 +217,6 @@ node --test tests/schedule-group-period-loading.test.js
 1. 修改正式來源，不建立補丁檔或一次性 workflow。
 2. 前端有變更時執行 `npm run web:publish`；重要變更執行 `npm run ci:check`。
 3. 同一需求的多檔案以單一完整 commit 提交到 `main`。
-4. 若有 SQL / Edge Function 變更，依正式部署程序套用 migration／部署 Edge Function，並同步 canonical SQL 與部署腳本。
+4. 若有 SQL / Edge Function 變更，依正式部署程序套用 migration／部署 Edge Function，並同步部署腳本。
 5. 確認 `main` 正式驗證 workflow 與 GitHub Pages 部署成功；核對正式網站載入的 bundle 版本及內容與本次發布成品一致。前端更新後，原本長時間開啟的分頁需重新載入才能使用新程式。
 6. 權限變更需驗證重新登入、切換群組、離開再進頁面與重新整理後仍顯示相同正確功能。

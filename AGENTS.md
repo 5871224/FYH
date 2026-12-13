@@ -23,8 +23,7 @@
 - 前端：`src/renderer/`
 - CSS：`src/renderer/css/`
 - 產生檔：`src/renderer/app.css`、`src/renderer/app.js`、`docs/`
-- Supabase SQL：`supabase/001_current_schema.sql`、`supabase/002_current_updates.sql`
-- 正式環境增量 migration：`supabase/migrations/`
+- Supabase 正式增量更新：`supabase/migrations/`
 - Edge Functions：`supabase/functions/`
 - 建置與檢查：`scripts/`
 - 測試：`tests/`
@@ -136,8 +135,8 @@ CSS 維護規則：
 
 ## Supabase 與資料層規則
 
-1. 全新資料庫唯一正式建置順序：`001_current_schema.sql` → `002_current_updates.sql`。
-2. `supabase/migrations/` 可保存正式環境增量部署 migration，但最終狀態必須同步回 canonical SQL。
+1. 現有資料庫只套用尚未部署的增量更新，禁止重跑歷史結構、預設角色或歷史資料回填。
+2. 新變更以 `supabase/migrations/` 為唯一正式 SQL 來源，需在隔離的現有結構副本驗證，並同步文件。
 3. 瀏覽器不得直接 CRUD 核心資料表；正式寫入只走具名 RPC / Edge Function。
 4. 不新增通用 `restSelect/restInsert/restUpdate/restDelete`、整包 `saveState/syncCatalogs` 或依資料表名稱分派的通用寫入器。
 5. 受保護 mutation 必須在資料庫或 Edge Function 端重新驗證 `auth.uid()` 與精確權限；前端隱藏永遠不是安全邊界。
