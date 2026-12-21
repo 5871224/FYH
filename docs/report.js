@@ -3123,6 +3123,10 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
     saveSchedulerPreferences,
     saveHolidays,
     getGroupAccessBundle,
+    readReportMonths: period => callRpc("read_report_months", { p_period: period }),
+    saveReportWorkHours: (group, period, hours, revision) => callRpc("save_report_work_hours", {
+      p_group: group, p_period: period, p_hours: hours, p_revision: revision
+    }),
     saveSchedulePublication,
     getScheduleConditions,
     saveScheduleCondition,
@@ -3169,29 +3173,27 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
 })();
 
 ;
-function aggregateMonth(month,groups,result){
-  if(!result?.ok || !Array.isArray(result.rows) || result.total!==result.rows.length)
-    throw Error('簽到審核資料不完整，請重新查詢。')
-  const stats=new Map(groups.map(({id,name})=>[id,{month,group:id,name,b:0,c:0,d:0,e:0,people:new Set(),clocked:new Set()}]))
-  for(const row of result.rows){
-    const s=stats.get(row.groupId)
-    if(!s || !row.schedule?.shift_type_id)continue
-    if(!row.user_id || !row.work_date.startsWith(month+'-'))throw Error('班表日期或人員資料異常。')
-    s.people.add(row.user_id)
-    s.b++
-    if(!row.reviewed)s.e++
-    if(row.clock_in_at || row.clock_out_at){
-      s.clocked.add(row.user_id)
-      if(!row.clock_in_at || !row.clock_out_at)s.c++
-    }else s.d++
-  }
-  return [...stats.values()].map(({people,clocked,...s})=>({...s,n:people.size,a:clocked.size}))
+function shiftMonth(m,i){
+  return new Date(Date.UTC(+m.slice(0,4),+m.slice(5)-1+i,1)).toISOString().slice(0,7)
+}
+const firstMonth='2026-10'
+function reportMonths(end){
+  const months=[]
+  for(let k=end;k>=firstMonth;k=shiftMonth(k,-1)) months.push(k)
+  return months
 }
 function sum(rows){
-  const total={a:0,n:0,b:0,c:0,d:0,e:0}
+  const total={a:0,n:0,b:0,c:0,d:0}
   for(const row of rows)for(const key of Object.keys(total))total[key]+=row[key]
-  const {b,c,d,e}=total
-  return {...total,u:b?100*(b-e)/b:null,v:b?100*(b-c-d)/b:null}
+  const {a,n,b,c,d}=total
+  return {...total,u:n?100*a/n:null,v:b?100*(b-c-d)/b:null}
+}
+function compareHours(rows,offset){
+  const pairs=rows.map(r=>r.hours.slice(offset,offset+2)).filter(pair=>pair.length===2&&pair.every(Number.isFinite))
+  if(!pairs.length)return null
+  const total=i=>pairs.reduce((s,p)=>s+Math.round(100*p[i]),0)
+  const before=total(0),after=total(1)
+  return {count:pairs.length,before:before/100,after:after/100,saved:(before-after)/100,rate:before?100*(before-after)/before:null}
 }
 
 ;
@@ -3200,13 +3202,13 @@ const orange='#bf5a24',green='#23786c',gold='#eba745',red='#af5134'
 const icons=['M15 21v-2a6 6 0 0 0-12 0v2M9 3a4 4 0 1 0 .01 0M16 4q6 3 0 7M18 14q4 1 4 7','M3 5h18v16H3zM3 10h18M7 3v4m10-4v4M7 14h2m4 0h3M7 17h2','M21 12a9 9 0 1 1-9-9q3 0 5 1M8 11l4 4 9-10','M12 3a9 9 0 1 0 .01 0M12 7v6l4 2']
 function render(){
 const {month,team,scope,summary,cards,trend,ring,work,check,detail,foot}=Object.fromEntries([...view.querySelectorAll('[id]')].map(el=>[el.id,el]))
-const m=month.value,t=team.value,list=k=>data.filter(r=>r.month===k&&(!t||r.group===t)),rows=list(m),s=sum(rows),{a,n,b,c,d,e,u,v}=s
+const m=month.value,t=team.value,list=k=>data.filter(r=>r.month===k&&(!t||r.group===t)),rows=list(m),s=sum(rows),{a,n,b,c,d,u,v}=s
 scope.textContent=m+' · '+team.selectedOptions[0].text
-summary.textContent=m+'-01 至 '+cutoff+' ｜ '+fmt(a)+' 人有打卡紀錄，'+fmt(b-c-d)+' 班打卡完整，'+fmt(e)+' 班待審核。'
-cards.innerHTML=[['有打卡紀錄',fmt(a)+'<em>人</em>','共 '+fmt(n)+' 人有排班'],['排班班次',fmt(b)+'<em>班</em>',rows.length+' 個群組'],['打卡完整率',pct(v),fmt(c+d)+' 班打卡不完整'],['已審核率',pct(u),fmt(b-e)+' 班已完成審核']].map(([name,num,sub],i)=>'<article class="metric"><div class="row">'+name+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg></div><strong>'+num+'</strong><small>'+sub+'</small></article>').join('')
-let dates=Array.from({length:6},(_,i)=>new Date(Date.UTC(+m.slice(0,4),+m.slice(5)-6+i,1)).toISOString().slice(0,7)),series=dates.map(k=>sum(list(k)))
-let low=Math.max(0,Math.min(80,Math.floor((Math.min(...series.flatMap(o=>[o.u??100,o.v??100]))-2)/10)*10)),x=i=>56+i*106,y=z=>26+(100-z)*150/(100-low)
-let svg='<svg class="chart" viewBox="0 0 638 225" role="img" aria-label="近六個月已審核率與打卡完整率" font-size="13" fill="#736457">'
+summary.textContent=m+'-01 至 '+cutoff+' ｜ '+fmt(a)+' 人有打卡紀錄，'+fmt(b-c-d)+' 班打卡完整。'
+cards.innerHTML=[['有打卡紀錄',fmt(a)+'<em>人</em>','共 '+fmt(n)+' 人有排班'],['排班班次',fmt(b)+'<em>班</em>',rows.length+' 個群組'],['打卡完整率',pct(v),fmt(c+d)+' 班打卡不完整'],['打卡人數占比',pct(u),'有打卡紀錄／排班人數']].map(([name,num,sub],i)=>'<article class="metric"><div class="row">'+name+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg></div><strong>'+num+'</strong><small>'+sub+'</small></article>').join('')
+let dates=reportMonths(m).slice(0,6).reverse(),series=dates.map(k=>sum(list(k)))
+let low=Math.max(0,Math.min(80,Math.floor((Math.min(...series.flatMap(o=>[o.u??100,o.v??100]))-2)/10)*10)),x=i=>dates.length===1?320:56+i*530/(dates.length-1),y=z=>26+(100-z)*150/(100-low)
+let svg='<svg class="chart" viewBox="0 0 638 225" role="img" aria-label="打卡人數占比與打卡完整率" font-size="13" fill="#736457">'
 for(let i=0;i<=4;i++){let z=low+i*(100-low)/4;svg+='<path d="M47 '+y(z)+'H618" stroke="#e8e1d7" stroke-dasharray="4 4"/><text x="41" y="'+(y(z)+5)+'" text-anchor="end">'+z+'%</text>'}
 dates.forEach((k,i)=>svg+='<text x="'+x(i)+'" y="219" text-anchor="middle">'+k.slice(5)+' 月</text>')
 for(let [key,color] of [['u',orange],['v',green]]){
@@ -3218,9 +3220,18 @@ trend.innerHTML=svg+'</svg>'
 let offset=0,parts=[['完整打卡',b-c-d,green],['缺一次',c,gold],['未打卡',d,red]]
 ring.innerHTML='<svg viewBox="0 0 180 180" role="img" aria-label="打卡狀態占比"><circle cx="90" cy="90" r="73" fill="none" stroke="#eee9df" stroke-width="19"/>'+parts.map(([l,k,col])=>{let p=b?k*100/b:0;offset+=p;return '<circle cx="90" cy="90" r="73" fill="none" stroke="'+col+'" stroke-width="19" pathLength="100" stroke-dasharray="'+p+' 100" stroke-dashoffset="'+(p-offset)+'" transform="rotate(-90 90 90)"/>'}).join('')+'<text x="90" y="91" text-anchor="middle" font-size="30" font-weight="700" fill="#382b24">'+pct(v)+'</text><text x="90" y="114" text-anchor="middle" font-size="14" fill="#786b60">完整率</text></svg><div class="keys">'+parts.map(([l,k,col])=>'<div class="row"><span class="legend"><i class="dot" style="--c:'+col+'"></i>'+l+'</span><b>'+fmt(k)+'</b></div>').join('')+'</div>'
 check.textContent=d?'優先核對 '+fmt(d)+' 班未打卡紀錄，再確認是否需補登。':c?'請核對 '+fmt(c)+' 班缺少的上班或下班紀錄。':b?'所有應出勤班次皆已完整打卡。':'本月沒有應出勤班次。'
-work.innerHTML='<div class="hours">'+[['已審核',b-e,green],['待審核',e,gold]].map(([l,k,col])=>'<span>'+l+'</span><div class="track"><div style="width:'+k*100/Math.max(1,b)+'%;background:'+col+'"></div></div><b>'+fmt(k)+'</b>').join('')+'</div><div class="note">'+(b?e?'尚有 '+pct(e*100/b)+' 的班次待審核。':'本期排班已全數審核。':'本期無排班。')+'</div>'
-detail.innerHTML=rows.map(r=>{let o=sum([r]);return '<tr><td>'+esc(r.name)+'</td><td>'+fmt(o.a)+' / '+fmt(o.n)+'</td><td>'+fmt(o.b)+'</td><td>'+pct(o.v)+'</td><td>'+fmt(o.e)+'</td><td>'+pct(o.u)+'</td></tr>'}).join('')
-foot.textContent='來源：福圓號班表與簽到審核 ｜ 統計至 '+cutoff+' ｜ 含補登，按目前人員歸屬統計。待審與缺卡可能重疊。'
+work.innerHTML=['排班','算薪'].map((label,i)=>{
+  const h=compareHours(rows,i*2)
+  if(!h)return '<div class="effort"><b>'+label+'</b>　尚未填報</div>'
+  const {before,after,count,saved,rate}=h
+  const bars=[['導入前',before,'#cbb5a0'],['導入後',after,green]].map(([title,hours,color])=>
+    '<span>'+title+'</span><div class="track"><div style="width:'+hours*100/Math.max(before,after,0.01)+'%;background:'+color+'"></div></div><b>'+fmt(hours)+'</b>').join('')
+  const effect=saved===0?'工時持平':(saved>0?'節省 ':'增加 ')+fmt(Math.abs(saved))+' 小時'+(rate==null?'':'（'+pct(Math.abs(rate))+'）')
+  return '<div class="effort"><div class="row"><b>'+label+'</b><strong>'+effect+'</strong></div><div class="hours">'+bars+'</div>'+
+    (count<rows.length?'<small>僅計已填報的 '+count+' / '+rows.length+' 個群組</small>':'')+'</div>'
+}).join('')
+detail.innerHTML=rows.map(r=>{let o=sum([r]);return '<tr><td>'+esc(r.name)+'</td><td>'+fmt(o.a)+' / '+fmt(o.n)+'</td><td>'+fmt(o.b)+'</td><td>'+pct(o.v)+'</td><td>'+fmt(o.c)+'</td><td>'+fmt(o.d)+'</td></tr>'}).join('')
+foot.textContent='來源：福圓號班表與打卡 ｜ 統計至 '+cutoff+' ｜ 含補登，按目前人員歸屬統計。導入前後工時由管理員填報。'
 }
 
 ;
@@ -3228,6 +3239,9 @@ const api=window.schedulerApi,view=document.getElementById('view'),message=docum
 let data=[],cutoff='',revision=0
 function clearReport(){
   revision++
+  const editor=document.getElementById("editor")
+  editor.close()
+  editor.replaceChildren()
   data=[]
   document.getElementById('info').close()
   actions.replaceChildren()
@@ -3236,7 +3250,7 @@ function clearReport(){
 function login(note=''){
   clearReport()
   message.textContent=note
-  view.innerHTML='<article id="gate"><h2>登入排班系統成效月報</h2><p class="muted">使用福圓號工號，限有簽到審核權限的群組。</p><form><label>工號<input required autocomplete="username"></label><label>密碼<input type="password" required autocomplete="current-password"></label><button class="primary">登入查看</button></form></article>'
+  view.innerHTML='<article id="gate"><h2>登入排班系統成效月報</h2><p class="muted">使用福圓號工號，限有報表權限的群組。</p><form><label>工號<input required autocomplete="username"></label><label>密碼<input type="password" required autocomplete="current-password"></label><button class="primary">登入查看</button></form></article>'
   const form=view.querySelector('form'),ticket=revision
   form.onsubmit=async event=>{
     event.preventDefault()
@@ -3253,9 +3267,6 @@ function login(note=''){
 function yesterday(){
   return new Date(Math.floor((Date.now()+8*3600000)/86400000)*86400000-86400000).toISOString().slice(0,10)
 }
-function shiftMonth(m,i){
-  return new Date(Date.UTC(+m.slice(0,4),+m.slice(5)-1+i,1)).toISOString().slice(0,7)
-}
 async function loadReport(selected='',filter=''){
   clearReport()
   const ticket=revision,until=yesterday(),m=selected||until.slice(0,7)
@@ -3266,34 +3277,40 @@ async function loadReport(selected='',filter=''){
     actions.innerHTML='<button id="logout">登出</button>'
     document.getElementById('logout').onclick=async()=>{clearReport();try{await api.signOut()}finally{login()}}
     const allowed=groups.filter(g=>g.status==='active'&&actor.groupPermissions?.[g.id]?.includes('attendance_review'))
-    if(!allowed.length){message.textContent='目前帳號沒有啟用群組的簽到審核權限。';return}
-    for(let i=0;i<6;i++){
-      const key=shiftMonth(m,-i)
-      const end=new Date(Date.parse(shiftMonth(key,1)+'-01')-86400000).toISOString().slice(0,10)
-      const toDate=end>until?until:end
-      const result=await api.getAttendanceReviewList({fromDate:key+'-01',toDate,status:'all',includeAllRows:true,page:1})
-      if(ticket!==revision)return
-      data.push(...aggregateMonth(key,allowed,result))
-      if(!i){
-        cutoff=toDate
-        view.replaceChildren(document.getElementById('dashboard').content.cloneNode(true))
-        const month=view.querySelector('#month'),team=view.querySelector('#team')
-        month.replaceChildren(...Array.from({length:36},(_,j)=>{const k=shiftMonth(until.slice(0,7),-j);return new Option(k.replace('-',' 年 ')+' 月',k)}))
-        month.value=m
-        team.replaceChildren(new Option('全部授權群組',''),...allowed.map(g=>new Option(g.name,g.id)))
-        team.value=allowed.some(g=>g.id===filter)?filter:''
-        team.onchange=render
-        month.onchange=()=>loadReport(month.value,team.value)
-        actions.replaceChildren(...['指標說明','重新整理','列印 / 存成 PDF'].map((label,index)=>{
-          const button=document.createElement('button')
-          button.textContent=label
-          button.onclick=[()=>document.getElementById('info').showModal(),()=>loadReport(month.value,team.value),()=>window.print()][index]
-          return button
-        }),document.getElementById("logout"))
-      }
-      render()
-      message.textContent=i===5?'':'正在載入近六個月趨勢（'+(i+1)+' / 6）'
+    if(!allowed.length){message.textContent='目前帳號沒有啟用群組的報表權限。';return}
+    const months=reportMonths(until.slice(0,7))
+    if(!months.includes(m)){message.textContent='報表自 2026 年 10 月開始。';return}
+    const results=await api.readReportMonths(m+'-01')
+    if(ticket!==revision)return
+    data=results.filter(row=>allowed.some(g=>g.id===row.group))
+    const current=data.filter(r=>r.month===m)
+    if(!current.length)throw Error('資料讀取失敗')
+    cutoff=m===months[0]?until:new Date(Date.parse(shiftMonth(m,1)+'-01')-86400000).toISOString().slice(0,10)
+    view.replaceChildren(document.getElementById('dashboard').content.cloneNode(true))
+    const month=view.querySelector('#month'),team=view.querySelector('#team')
+    month.replaceChildren(...months.map(k=>new Option(k.replace('-',' 年 ')+' 月',k)))
+    month.value=m
+    team.replaceChildren(new Option('全部授權群組',''),...current.map(g=>new Option(g.name,g.group)))
+    team.value=current.some(g=>g.group===filter)?filter:''
+    team.onchange=render
+    month.onchange=()=>loadReport(month.value,team.value)
+    const controls=[
+      ['指標說明',()=>document.getElementById('info').showModal()],
+      ['重新整理',()=>loadReport(m,team.value)],
+      ['列印 / 存成 PDF',()=>window.print()]
+    ]
+    if(actor.commonPermissions?.includes('settings')){
+      controls.unshift(['填報工時',()=>editHours(current.filter(r=>!team.value||r.group===team.value),ticket)])
     }
+    actions.replaceChildren(...controls.map(([label,handler])=>{
+      const button=document.createElement('button')
+      button.textContent=label
+      if(label==='填報工時')button.className='primary'
+      button.onclick=handler
+      return button
+    }),document.getElementById('logout'))
+    render()
+    message.textContent=''
   }catch(err){
     if(ticket!==revision)return
     clearReport()
@@ -3306,5 +3323,44 @@ window.addEventListener('pagehide',clearReport)
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 window.addEventListener('storage',e=>{if(!e.key||e.key.startsWith('scheduler.supabase.session.')&&!e.newValue)location.reload()})
 api.initializeAuth().then(({profile})=>profile?loadReport():login()).catch(()=>login('請重新登入。'))
+
+function editHours(rows,ticket){
+  const dialog=document.getElementById('editor')
+  dialog.innerHTML='<div class="row"><h2>'+rows[0].month+'　填報工時</h2><button type="button" aria-label="關閉">✕</button></div>'+
+    '<p>請以相同工作量填寫每月總工時，單位為小時。半小時填 0.5，未統計的項目請兩欄都留空。</p>'
+  dialog.querySelector('button').onclick=()=>dialog.close()
+  const form=document.createElement('form')
+  form.innerHTML=rows.map(r=>'<fieldset><legend>'+esc(r.name)+'</legend>'+
+    ['排班','算薪'].map((task,i)=>'<div class="pair"><b>'+task+'</b>'+['導入前','導入後'].map((title,j)=>
+      '<label>'+title+'<input type="number" inputmode="decimal" min="0" max="999999.99" step="0.01" value="'+(r.hours[2*i+j]??'')+'"></label>').join('')+'</div>').join('')+'</fieldset>').join('')+
+    '<p role="alert"></p><button class="primary">儲存</button>'
+  dialog.append(form)
+  const save=form.querySelector('button'),note=form.querySelector('p')
+  form.onsubmit=async event=>{
+    event.preventDefault()
+    const updates=rows.map((r,i)=>({r,hours:[...form.querySelectorAll('fieldset')[i].querySelectorAll('input')].map(el=>el.value===''?null:el.valueAsNumber)}))
+    if(updates.some(({hours:h})=>[0,2].some(i=>(h[i]==null)!==(h[i+1]==null)))){
+      note.textContent='請成對填寫導入前與導入後工時。';return
+    }
+    save.disabled=true
+    note.textContent='儲存中…'
+    try{
+      for(const {r,hours} of updates){
+        if(ticket!==revision)return
+        if(hours.every((v,i)=>v===r.hours[i]))continue
+        const next=await api.saveReportWorkHours(r.group,r.month+'-01',hours,r.revision)
+        if(ticket!==revision)return
+        if(!Number.isInteger(next))throw Error()
+        r.hours=hours
+        r.revision=next
+        render()
+      }
+      if(dialog.contains(form))dialog.close()
+    }catch{
+      note.textContent='部分工時未儲存，請確認權限及連線，重新整理後核對各群組。'
+    }finally{save.disabled=false}
+  }
+  dialog.showModal()
+}
 
 })();

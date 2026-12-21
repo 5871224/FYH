@@ -1,17 +1,18 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>福圓號｜排班系統成效月報</title>
-<link rel="stylesheet" href="./report.css"><body>
+<link rel="stylesheet" href="./report.css?v=20261221-hours"><body>
 <div class="bar"><header><div class="brand"><svg width="43" height="43" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="22" fill="#8b4327"/><g fill="none" stroke="#ffe7bc" stroke-width="2" stroke-linecap="round"><path d="M8 28Q6 20 14 17Q20 11 29 16Q38 20 36 28Q22 35 8 28ZM20 15Q14 19 14 24M26 15Q30 18 30 23M22 15V23M17 11l-2-3m8 2 1-4m5 6 3-3"/></g></svg>福圓號 <span>排班管理</span></div>
 <a href="./">返回排班系統</a><nav id="actions"></nav></header></div>
 <main><p id="message" role="status">正在確認登入狀態…</p><div id="view"></div></main>
-<template id="dashboard"><div class="row heading"><div><h1>排班系統成效月報</h1><p id="summary"></p></div><div class="filters"><span class="tag" id="source">簽到審核</span><select id="month" aria-label="月份"></select><select id="team" aria-label="群組"></select><b class="printonly" id="scope"></b></div></div>
+<template id="dashboard"><div class="row heading"><div><h1>排班系統成效月報</h1><p id="summary"></p></div><div class="filters"><span class="tag" id="source">正式資料</span><select id="month" aria-label="月份"></select><select id="team" aria-label="群組"></select><b class="printonly" id="scope"></b></div></div>
 <div class="grid" id="cards"></div>
-<div class="grid plots"><article><div class="row"><h2>審核與打卡趨勢</h2><div class="filters"><span class="legend"><i class="dot" style="--c:#bf5a24"></i>已審核率</span><span class="legend"><i class="dot" style="--c:#23786c"></i>打卡完整率</span></div></div><div class="scroll" id="trend"></div></article>
+<div class="grid plots"><article><div class="row"><h2>打卡趨勢</h2><div class="filters"><span class="legend"><i class="dot" style="--c:#bf5a24"></i>打卡人數占比</span><span class="legend"><i class="dot" style="--c:#23786c"></i>打卡完整率</span></div></div><div class="scroll" id="trend"></div></article>
 <article><h2>排班打卡分布</h2><div class="ringbox" id="ring"></div><div class="note" id="check"></div></article></div>
-<div class="grid bottom"><article><div class="row"><h2>簽到審核進度</h2><small>單位：班</small></div><div id="work"></div></article><article><div class="row"><h2>群組表現</h2><small>依所選月份統計</small></div><div class="scroll"><table><thead><tr><th>群組</th><th>打卡／排班人數</th><th>排班數</th><th>打卡完整率</th><th>待審核</th><th>審核率</th></tr></thead><tbody id="detail"></tbody></table></div></article></div>
+<div class="grid bottom"><article><div class="row"><h2>導入前後工時</h2><small>管理員填報 · 小時／月</small></div><div id="work"></div></article><article><div class="row"><h2>群組表現</h2><small>依所選月份統計</small></div><div class="scroll"><table><thead><tr><th>群組</th><th>打卡／排班人數</th><th>排班數</th><th>打卡完整率</th><th>缺一次</th><th>未打卡</th></tr></thead><tbody id="detail"></tbody></table></div></article></div>
 <footer id="foot"></footer></template>
 <dialog id="info"><div class="row"><h2>統計方式</h2><button onclick="info.close()">關閉</button></div>
-<p>以台灣時間昨日為截止日，僅列入有簽到審核權限的啟用群組。依簽到審核頁的人員及任職範圍，排除不顯示單位。歷史月份按目前群組歸屬呈現。</p>
+<p>以台灣時間昨日為截止日，僅列入有報表權限的啟用群組。依簽到簿的人員及任職範圍，排除不顯示單位。歷史月份按目前群組歸屬呈現。</p>
 <p>有班別的日期計為一班，含休假日排班。每位員工在當月排班日有至少一次上下班時間紀錄，就計為一名有打卡紀錄的人員。含人工補登，不能據此推算登入率。</p>
-<p>打卡完整率為上下班都有紀錄的班次占比。已審核率為已審班次占比，缺卡與待審可能重疊。缺卡不代表缺勤，無班次時比率顯示「—」。</p>
-<p>近六個月趨勢含所選月。進行中的月份僅統計已過日期。系統未提供導入前的行政工時，因此不估算節省時數。</p></dialog>
-<script src="./app-config.js"></script><script src="./report.js"></script></body></html>
+<p>打卡完整率為上下班都有紀錄的班次占比。打卡人數占比為有打卡紀錄的人數除以排班人數。缺卡不代表缺勤，無班次時比率顯示「—」。</p>
+<p>自 2026 年 10 月起，趨勢最多顯示六個月。工時由管理員依相同工作量估算或實測，與打卡時數分開統計。節省率＝（導入前－導入後）÷ 導入前。導入前為零不計百分比。各項只加總已填群組。</p></dialog>
+<dialog id="editor"></dialog>
+<script src="./app-config.js"></script><script src="./report.js?v=20261221-hours"></script></body></html>

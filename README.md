@@ -222,4 +222,4 @@ node --test tests/schedule-group-period-loading.test.js
 6. 權限變更需驗證重新登入、切換群組、離開再進頁面與重新整理後仍顯示相同正確功能。
 
 ## 獨立排班月報
-直接開啟 /report.html。登入後依各群組的 attendance_review 權限讀取正式簽到審核資料。報告頁由 src/renderer/report.html、css/report.css、report/ 內模組及共用登入與 API 原始碼經 web:publish 建置，無須另設資料庫或部署端點。
+直接開啟 /report.html。使用 web:publish 建置。正式資料庫須先套用 report_work_hours 增量更新。read_report_months 讀取授權群組月統計，save_report_work_hours 以版本檢查儲存工時。

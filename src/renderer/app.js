@@ -3253,6 +3253,10 @@ function subtractOvertimeHoursFromClockTime(value, hours) {
     saveSchedulerPreferences,
     saveHolidays,
     getGroupAccessBundle,
+    readReportMonths: period => callRpc("read_report_months", { p_period: period }),
+    saveReportWorkHours: (group, period, hours, revision) => callRpc("save_report_work_hours", {
+      p_group: group, p_period: period, p_hours: hours, p_revision: revision
+    }),
     saveSchedulePublication,
     getScheduleConditions,
     saveScheduleCondition,

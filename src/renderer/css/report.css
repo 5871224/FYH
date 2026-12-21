@@ -12,3 +12,14 @@ input{font:inherit;padding:8px;border:1px solid #d8caba;border-radius:8px;max-wi
 #message{margin:18px auto;text-align:center}
 #message:empty{display:none}
 @media print{header a{display:none}}
+#editor{max-width:580px}
+#editor fieldset{border:1px solid #e8dfd2;border-radius:12px;margin:14px 0}
+#editor legend{font-weight:700;color:#834325}
+#editor .pair{display:grid;grid-template-columns:auto 1fr 1fr;align-items:center;gap:12px;margin:5px 0}
+#editor label{min-width:0;font-size:13px}
+#editor input{width:100%;display:block}
+#editor [role=alert]{color:#a34122}
+.effort{padding-top:10px}
+.effort strong{color:#23786c;font-size:14px}
+.effort .hours{gap:3px 10px;margin:4px 0;font-size:13px}
+@media print{#editor{display:none}.effort{padding-top:3px}}

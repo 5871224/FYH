@@ -4,15 +4,24 @@ const fs = require('node:fs')
 const vm = require('node:vm')
 const context = vm.createContext({})
 vm.runInContext(fs.readFileSync('src/renderer/report/metrics.js','utf8'),context)
-test('月報只計授權班次，去重人員並分開計算缺卡與審核',()=>{
-  const base={groupId:'1',user_id:'a',work_date:'2026-01-02',schedule:{shift_type_id:'s'}}
-  const rows=[base,{...base,work_date:'2026-01-03',clock_in_at:'08:00',reviewed:true},
-    {...base,user_id:'b',clock_in_at:'08:00',clock_out_at:'17:00'},
-    {...base,user_id:'c',schedule:null},{...base,groupId:'2'}]
-  const result={ok:true,rows,total:rows.length}
-  const data=context.aggregateMonth('2026-01',[{id:'1'}],result)
-  const s=context.sum(data)
-  assert.deepEqual([s.n,s.a,s.b,s.c,s.d,s.e,s.u,s.v],[2,2,3,1,1,2,100/3,100/3])
+test('月報起點及跨年',()=>{
+  assert.deepEqual([...context.reportMonths('2027-01')],['2027-01','2026-12','2026-11','2026-10'])
+  assert.equal(context.reportMonths('2026-09').length,0)
+})
+test('依班次和人數各自加權，無分母不計算',()=>{
+  const result=context.sum([{a:3,n:4,b:10,c:1,d:2},{a:1,n:1,b:2,c:0,d:0}])
+  assert.equal(result.u,80)
+  assert.equal(result.v,75)
   assert.equal(context.sum([]).v,null)
-  assert.throws(()=>context.aggregateMonth('2026-01',[],{...result,total:8}))
+})
+test('工時加總、未填、零基準及增加工時',()=>{
+  const rows=[{hours:[12,6.5,null,null]},{hours:[8,3.5,0,3]}]
+  const h=context.compareHours(rows,0)
+  assert.equal(h.saved,10)
+  assert.equal(h.rate,50)
+  const p=context.compareHours(rows,2)
+  assert.equal(p.rate,null)
+  assert.equal(p.count,1)
+  assert.equal(p.saved,-3)
+  assert.equal(context.compareHours(rows.slice(0,1),2),null)
 })
