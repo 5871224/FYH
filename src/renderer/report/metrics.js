@@ -34,5 +34,6 @@ function attendanceTotals(rows){
     for(const [name,count] of Object.entries(stats.issues))issues[name]=(issues[name]??0)+count
   }
   const leaveTypes=[...byCode.values()].sort((a,b)=>a.position-b.position||a.code.localeCompare(b.code))
-  return {...totals,leaveTypes,issues,issueCount:Object.values(issues).reduce((a,b)=>a+b,0)}
+  const normal=rows.reduce((n,r)=>n+r.stats.normal,0)
+  return {...totals,normal,leaveTypes,issues,issueCount:Object.values(issues).reduce((a,b)=>a+b,0)}
 }

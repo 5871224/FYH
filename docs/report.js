@@ -3209,7 +3209,8 @@ function attendanceTotals(rows){
     for(const [name,count] of Object.entries(stats.issues))issues[name]=(issues[name]??0)+count
   }
   const leaveTypes=[...byCode.values()].sort((a,b)=>a.position-b.position||a.code.localeCompare(b.code))
-  return {...totals,leaveTypes,issues,issueCount:Object.values(issues).reduce((a,b)=>a+b,0)}
+  const normal=rows.reduce((n,r)=>n+r.stats.normal,0)
+  return {...totals,normal,leaveTypes,issues,issueCount:Object.values(issues).reduce((a,b)=>a+b,0)}
 }
 
 ;
@@ -3237,10 +3238,12 @@ series.forEach((o,i)=>{
 svg+='<path d="'+path+'" fill="none" stroke="'+green+'" stroke-width="3" stroke-linejoin="round"/>'+dots
 trend.innerHTML=svg+'</svg>'
 const totals=attendanceTotals(rows)
-const colors=[orange,green,gold,'#546794','#925083','#548fa2','#89582c','#749348','#bf6b83','#68605b']
+const colors=[orange,'#546eaa',gold,'#546794','#925083','#548fa2','#89582c','#749348','#bf6b83','#68605b']
 const parts=Object.entries(totals.issues).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]).map(([label,n],i)=>[label,n,colors[i]])
+parts.unshift(['正常',totals.normal,green])
+const entries=totals.normal+totals.issueCount
 let offset=0
-ring.innerHTML='<svg viewBox="0 0 180 180" role="img" aria-label="打卡異常項目分布"><circle cx="90" cy="90" r="73" fill="none" stroke="#eee9df" stroke-width="19"/>'+parts.map(([l,k,col])=>{let p=k*100/totals.issueCount;offset+=p;return '<circle cx="90" cy="90" r="73" fill="none" stroke="'+col+'" stroke-width="19" pathLength="100" stroke-dasharray="'+p+' 100" stroke-dashoffset="'+(p-offset)+'" transform="rotate(-90 90 90)"/>'}).join('')+'<text x="90" y="91" text-anchor="middle" font-size="30" font-weight="700" fill="#382b24">'+fmt(totals.issueCount)+'</text><text x="90" y="114" text-anchor="middle" font-size="14" fill="#786b60">異常次數</text></svg><div class="keys">'+parts.map(([l,k,col])=>'<div class="row"><span class="legend"><i class="dot" style="--c:'+col+'"></i>'+esc(l)+'</span><b>'+fmt(k)+'</b></div>').join('')+'</div>'
+ring.innerHTML='<svg viewBox="0 0 180 180" role="img" aria-label="正常班次與打卡異常項目分布"><circle cx="90" cy="90" r="73" fill="none" stroke="#eee9df" stroke-width="19"/>'+parts.map(([l,k,col])=>{let p=entries?k*100/entries:0;offset+=p;return '<circle cx="90" cy="90" r="73" fill="none" stroke="'+col+'" stroke-width="19" pathLength="100" stroke-dasharray="'+p+' 100" stroke-dashoffset="'+(p-offset)+'" transform="rotate(-90 90 90)"/>'}).join('')+'<text x="90" y="91" text-anchor="middle" font-size="30" font-weight="700" fill="#382b24">'+fmt(totals.issueCount)+'</text><text x="90" y="114" text-anchor="middle" font-size="14" fill="#786b60">異常次數</text></svg><div class="keys">'+parts.map(([l,k,col],i)=>'<div class="row"><span class="legend"><i class="dot" style="--c:'+col+'"></i>'+esc(l)+'</span><b>'+fmt(k)+(i===0?' 班':' 次')+'</b></div>').join('')+'</div>'
 const statLine=(title,value)=>'<div class="row"><span>'+esc(title)+'</span><b>'+fmt(value)+'</b></div>'
 const fullNames=new Map([['特','特休'],['事','事假'],['病','病假'],['喪','喪假'],['公','公假'],['生理','生理假'],['國定','國定假日'],['颱風','颱風假'],['曠','曠職']])
 const breakdown=totals.leaveTypes.map(item=>statLine(fullNames.get(item.name)??item.name,item.minutes/60)).join('')
@@ -3248,8 +3251,6 @@ view.querySelector('#durations').innerHTML=statLine('上班',totals.regular/60)+
   (breakdown?'<div class="leave-detail">'+breakdown+'</div>':'')+
   (totals.incomplete?'<small>另有 '+fmt(totals.incomplete)+' 筆請假缺少起訖時間，未計入。</small>':'')
 view.querySelector('#methods').innerHTML=statLine('GPS',totals.gps)+statLine('IP',totals.ip)+statLine('人工／未記錄',totals.unknown)
-view.querySelector('#issueCount').textContent=fmt(totals.issueCount)+' 次'
-view.querySelector('#issues').innerHTML=parts.map(([k,n])=>statLine(k,n)).join('')||'<small>無異常</small>'
 work.innerHTML=['排班','算薪','審核'].map((label,i)=>{
   const h=compareHours([rows[0].company],i*2)
   if(!h)return '<div class="effort"><b>'+label+'</b>　尚未填報</div>'
