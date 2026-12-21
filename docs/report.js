@@ -3327,12 +3327,12 @@ api.initializeAuth().then(({profile})=>profile?loadReport():login()).catch(()=>l
 function editHours(rows,ticket){
   const dialog=document.getElementById('editor')
   dialog.innerHTML='<div class="row"><h2>'+rows[0].month+'　填報工時</h2><button type="button" aria-label="關閉">✕</button></div>'+
-    '<p>請以相同工作量填寫每月總工時，單位為小時。半小時填 0.5，未統計的項目請兩欄都留空。</p>'
+    '<p>請以相同工作量填寫每月總工時，單位為小時。請以半小時為單位填寫，未統計的項目請兩欄都留空。</p>'
   dialog.querySelector('button').onclick=()=>dialog.close()
   const form=document.createElement('form')
   form.innerHTML=rows.map(r=>'<fieldset><legend>'+esc(r.name)+'</legend>'+
     ['排班','算薪'].map((task,i)=>'<div class="pair"><b>'+task+'</b>'+['導入前','導入後'].map((title,j)=>
-      '<label>'+title+'<input type="number" inputmode="decimal" min="0" max="999999.99" step="0.01" value="'+(r.hours[2*i+j]??'')+'"></label>').join('')+'</div>').join('')+'</fieldset>').join('')+
+      '<label>'+title+'<input type="number" inputmode="decimal" min="0" max="999999.5" step="0.5" value="'+(r.hours[2*i+j]??'')+'"></label>').join('')+'</div>').join('')+'</fieldset>').join('')+
     '<p role="alert"></p><button class="primary">儲存</button>'
   dialog.append(form)
   const save=form.querySelector('button'),note=form.querySelector('p')
