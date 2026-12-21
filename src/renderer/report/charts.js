@@ -1,5 +1,5 @@
 const fmt=n=>n.toLocaleString('zh-TW',{maximumFractionDigits:2}),pct=n=>n==null?'—':n.toFixed(1)+'%',esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
-const orange='#bf5a24',green='#23786c',gold='#eba745'
+const orange='#bf5a24',green='#23786c'
 const icons=['M15 21v-2a6 6 0 0 0-12 0v2M9 3a4 4 0 1 0 .01 0M16 4q6 3 0 7M18 14q4 1 4 7','M3 5h18v16H3zM3 10h18M7 3v4m10-4v4M7 14h2m4 0h3M7 17h2','M21 12a9 9 0 1 1-9-9q3 0 5 1M8 11l4 4 9-10']
 function render(){
 const {month,team,scope,summary,cards,ring,work,detail,foot}=Object.fromEntries([...view.querySelectorAll('[id]')].map(el=>[el.id,el]))
@@ -8,12 +8,17 @@ scope.textContent=m+' · '+team.selectedOptions[0].text
 summary.textContent=m+'-01 至 '+cutoff+' ｜ '+fmt(a)+' 人有打卡紀錄，'+fmt(b-c-d)+' 班打卡完整。'
 cards.innerHTML=[['有打卡紀錄',fmt(a)+'<em>人</em>','共 '+fmt(n)+' 人有排班'],['排班班次',fmt(b)+'<em>班</em>',rows.length+' 個群組'],['打卡完整率',pct(v),fmt(c+d)+' 班打卡不完整']].map(([name,num,sub],i)=>'<article class="metric"><div class="row">'+name+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg></div><strong>'+num+'</strong><small>'+sub+'</small></article>').join('')
 const totals=attendanceTotals(rows)
-const colors=[orange,'#546eaa',gold,'#546794','#925083','#548fa2','#89582c','#749348','#bf6b83','#68605b']
-const parts=Object.entries(totals.issues).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]).map(([label,n],i)=>[label,n,colors[i]])
-parts.unshift(['正常',totals.normal,green])
-const entries=totals.normal+totals.issueCount
-let offset=0
-ring.innerHTML='<svg viewBox="0 0 180 180" role="img" aria-label="正常班次與打卡異常項目分布"><circle cx="90" cy="90" r="73" fill="none" stroke="#eee9df" stroke-width="19"/>'+parts.map(([l,k,col])=>{let p=entries?k*100/entries:0;offset+=p;return '<circle cx="90" cy="90" r="73" fill="none" stroke="'+col+'" stroke-width="19" pathLength="100" stroke-dasharray="'+p+' 100" stroke-dashoffset="'+(p-offset)+'" transform="rotate(-90 90 90)"/>'}).join('')+'<text x="90" y="91" text-anchor="middle" font-size="30" font-weight="700" fill="#382b24">'+fmt(totals.issueCount)+'</text><text x="90" y="114" text-anchor="middle" font-size="14" fill="#786b60">異常次數</text></svg><div class="keys">'+parts.map(([l,k,col],i)=>'<div class="row"><span class="legend"><i class="dot" style="--c:'+col+'"></i>'+esc(l)+'</span><b>'+fmt(k)+(i===0?' 班':' 次')+'</b></div>').join('')+'</div>'
+const punchRing=(title,total,ok)=>{
+  const bad=total-ok
+  const arc=total?'<circle cx="80" cy="80" r="66" fill="none" stroke="'+orange+'" stroke-width="14"/><circle cx="80" cy="80" r="66" fill="none" stroke="'+green+'" stroke-width="14" pathLength="100" stroke-dasharray="'+(100*ok/total)+' 100" transform="rotate(-90 80 80)"/>':''
+  return '<div class="punch"><svg viewBox="0 0 160 160" role="img" aria-label="'+title+'打卡 '+fmt(total)+' 次"><circle cx="80" cy="80" r="66" fill="none" stroke="#eee9df" stroke-width="14"/>'+arc+
+    '<text x="80" y="79" text-anchor="middle" font-size="28" font-weight="700" fill="#382b24">'+fmt(total)+'</text><text x="80" y="101" text-anchor="middle" font-size="14" fill="#786b60">'+title+'打卡（次）</text></svg>'+
+    '<div class="row"><span class="legend"><i class="dot" style="--c:'+green+'"></i>正常</span><b>'+fmt(ok)+'</b></div>'+
+    '<div class="row"><span class="legend"><i class="dot" style="--c:'+orange+'"></i>異常</span><b>'+fmt(bad)+'</b></div></div>'
+}
+ring.innerHTML=punchRing('上班',totals.inTotal,totals.inOk)+punchRing('下班',totals.outTotal,totals.outOk)
+view.querySelector('#punchCount').textContent='共 '+fmt(totals.inTotal+totals.outTotal)+' 次'
+view.querySelector('#punchIssues').innerHTML=Object.entries(totals.issues).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]).map(([label,n])=>'<span>'+esc(label)+' '+fmt(n)+' 次</span>').join('')
 const statLine=(title,value)=>'<div class="row"><span>'+esc(title)+'</span><b>'+fmt(value)+'</b></div>'
 const fullNames=new Map([['特','特休'],['事','事假'],['病','病假'],['喪','喪假'],['公','公假'],['生理','生理假'],['國定','國定假日'],['颱風','颱風假'],['曠','曠職']])
 const breakdown=totals.leaveTypes.map(item=>statLine(fullNames.get(item.name)??item.name,item.minutes/60)).join('')
