@@ -20,23 +20,24 @@ svg+='<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="3" stroke-
 trend.innerHTML=svg+'</svg>'
 let offset=0,parts=[['完整打卡',b-c-d,green],['缺一次',c,gold],['未打卡',d,red]]
 ring.innerHTML='<svg viewBox="0 0 180 180" role="img" aria-label="打卡狀態占比"><circle cx="90" cy="90" r="73" fill="none" stroke="#eee9df" stroke-width="19"/>'+parts.map(([l,k,col])=>{let p=b?k*100/b:0;offset+=p;return '<circle cx="90" cy="90" r="73" fill="none" stroke="'+col+'" stroke-width="19" pathLength="100" stroke-dasharray="'+p+' 100" stroke-dashoffset="'+(p-offset)+'" transform="rotate(-90 90 90)"/>'}).join('')+'<text x="90" y="91" text-anchor="middle" font-size="30" font-weight="700" fill="#382b24">'+pct(v)+'</text><text x="90" y="114" text-anchor="middle" font-size="14" fill="#786b60">完整率</text></svg><div class="keys">'+parts.map(([l,k,col])=>'<div class="row"><span class="legend"><i class="dot" style="--c:'+col+'"></i>'+l+'</span><b>'+fmt(k)+'</b></div>').join('')+'</div>'
-check.textContent=d?'優先核對 '+fmt(d)+' 班未打卡紀錄，再確認是否需補登。':c?'請核對 '+fmt(c)+' 班缺少的上班或下班紀錄。':b?'所有應出勤班次皆已完整打卡。':'本月沒有應出勤班次。'
 const totals=attendanceTotals(rows)
+const missing=(totals.issues['未打上班']??0)+(totals.issues['未打下班']??0)
+check.textContent=b?'缺卡 '+fmt(c+2*d)+' 次（缺一次 '+fmt(c)+' 班＋未打卡 '+fmt(d)+' 班 × 2）'+
+  (missing!==c+2*d?'。異常列入 '+fmt(missing)+' 次缺卡，請核對班別起訖時間。':'。'):'本月沒有應出勤班次。'
 const statLine=(title,value)=>'<div class="row"><span>'+esc(title)+'</span><b>'+fmt(value)+'</b></div>'
 view.querySelector('#durations').innerHTML=statLine('上班',totals.regular/60)+statLine('加班',totals.overtime/60)+statLine('請假',totals.leave/60)+
   (totals.incomplete?'<small>另有 '+fmt(totals.incomplete)+' 筆請假缺少起訖時間，未計入。</small>':'')
 view.querySelector('#methods').innerHTML=statLine('GPS',totals.gps)+statLine('IP',totals.ip)+statLine('人工／未記錄',totals.unknown)
-view.querySelector('#issueCount').textContent=fmt(totals.issueCount)+' 次'
+view.querySelector('#issueCount').textContent=fmt(totals.issueCount)+' 次（缺卡 '+fmt(missing)+'、其他 '+fmt(totals.issueCount-missing)+'）'
 view.querySelector('#issues').innerHTML=Object.entries(totals.issues).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]).map(([k,n])=>statLine(k,n)).join('')||'<small>無異常</small>'
-work.innerHTML=['排班','算薪','審核（全公司）'].map((label,i)=>{
-  const h=i===2?compareHours([rows[0].sharedReview],0):compareHours(rows,i*2)
+work.innerHTML=['排班','算薪','審核'].map((label,i)=>{
+  const h=compareHours([rows[0].company],i*2)
   if(!h)return '<div class="effort"><b>'+label+'</b>　尚未填報</div>'
-  const {before,after,count,saved,rate}=h
+  const {before,after,saved,rate}=h
   const bars=[['導入前',before,'#cbb5a0'],['導入後',after,green]].map(([title,hours,color])=>
     '<span>'+title+'</span><div class="track"><div style="width:'+hours*100/Math.max(before,after,0.01)+'%;background:'+color+'"></div></div><b>'+fmt(hours)+'</b>').join('')
   const effect=saved===0?'工時持平':(saved>0?'節省 ':'增加 ')+fmt(Math.abs(saved))+' 小時'+(rate==null?'':'（'+pct(Math.abs(rate))+'）')
-  return '<div class="effort"><div class="row"><b>'+label+'</b><strong>'+effect+'</strong></div><div class="hours">'+bars+'</div>'+
-    (i!==2&&count<rows.length?'<small>僅計已填報的 '+count+' / '+rows.length+' 個群組</small>':'')+'</div>'
+  return '<div class="effort"><div class="row"><b>'+label+'</b><strong>'+effect+'</strong></div><div class="hours">'+bars+'</div></div>'
 }).join('')
 detail.innerHTML=rows.map(r=>{let o=sum([r]);return '<tr><td>'+esc(r.name)+'</td><td>'+fmt(o.a)+' / '+fmt(o.n)+'</td><td>'+fmt(o.b)+'</td><td>'+pct(o.v)+'</td><td>'+fmt(o.c)+'</td><td>'+fmt(o.d)+'</td></tr>'}).join('')
 foot.textContent='來源：福圓號班表與打卡 ｜ 統計至 '+cutoff+' ｜ 含補登，按目前人員歸屬統計。導入前後工時由管理員填報。'

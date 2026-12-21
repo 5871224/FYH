@@ -48,8 +48,8 @@ async function loadReport(selected='',filter=''){
     data=results.filter(row=>allowed.some(g=>g.id===row.group))
     const current=data.filter(r=>r.month===m)
     if(!current.length)throw Error('資料讀取失敗')
-    const sharedReview={group:null,name:'全公司共用',month:m,hours:current[0].review,revision:current[0].reviewRevision}
-    for(const row of current)row.sharedReview=sharedReview
+    const company={month:m,hours:current[0].hours,revision:current[0].revision}
+    for(const row of current)row.company=company
     cutoff=m===months[0]?until:new Date(Date.parse(shiftMonth(m,1)+'-01')-86400000).toISOString().slice(0,10)
     view.replaceChildren(document.getElementById('dashboard').content.cloneNode(true))
     const month=view.querySelector('#month'),team=view.querySelector('#team')
@@ -65,7 +65,7 @@ async function loadReport(selected='',filter=''){
       ['列印 / 存成 PDF',()=>window.print()]
     ]
     if(actor.commonPermissions?.includes('settings')){
-      controls.unshift(['填報工時',()=>editHours(current.filter(r=>!team.value||r.group===team.value),ticket)])
+      controls.unshift(['填報工時',()=>editHours(company,ticket)])
     }
     actions.replaceChildren(...controls.map(([label,handler])=>{
       const button=document.createElement('button')
@@ -89,41 +89,39 @@ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 window.addEventListener('storage',e=>{if(!e.key||e.key.startsWith('scheduler.supabase.session.')&&!e.newValue)location.reload()})
 api.initializeAuth().then(({profile})=>profile?loadReport():login()).catch(()=>login('請重新登入。'))
 
-function editHours(rows,ticket){
-  rows=[...rows,rows[0].sharedReview]
+function editHours(company,ticket){
   const dialog=document.getElementById('editor')
-  dialog.innerHTML='<div class="row"><h2>'+rows[0].month+'　填報工時</h2><button type="button" aria-label="關閉">✕</button></div>'+
-    '<p>每月工時以 0.5 小時為單位，未統計時兩欄留空。審核工時由所有群組共用。</p>'
+  dialog.innerHTML='<div class="row"><h2>'+company.month+'　填報工時</h2><button type="button" aria-label="關閉">✕</button></div>'+
+    '<p>每月工時以 0.5 小時為單位，未統計時兩欄留空。</p>'
   dialog.querySelector('button').onclick=()=>dialog.close()
   const form=document.createElement('form')
-  form.innerHTML=rows.map(r=>'<fieldset><legend>'+esc(r.name)+'</legend>'+
-    (r.group===null?['審核']:['排班','算薪']).map((task,i)=>'<div class="pair"><b>'+task+'</b>'+['導入前','導入後'].map((title,j)=>
-      '<label>'+title+'<input type="number" inputmode="decimal" min="0" max="999999.5" step="0.5" value="'+(r.hours[2*i+j]??'')+'"></label>').join('')+'</div>').join('')+'</fieldset>').join('')+
+  form.innerHTML='<fieldset><legend>全公司共用</legend>'+
+    ['排班','算薪','審核'].map((task,i)=>'<div class="pair"><b>'+task+'</b>'+['導入前','導入後'].map((title,j)=>
+      '<label>'+title+'<input type="number" inputmode="decimal" min="0" max="999999.5" step="0.5" value="'+(company.hours[2*i+j]??'')+'"></label>').join('')+'</div>').join('')+ '</fieldset>'+
     '<p role="alert"></p><button class="primary">儲存</button>'
   dialog.append(form)
   const save=form.querySelector('button'),note=form.querySelector('p')
   form.onsubmit=async event=>{
     event.preventDefault()
-    const updates=rows.map((r,i)=>({r,hours:[...form.querySelectorAll('fieldset')[i].querySelectorAll('input')].map(el=>el.value===''?null:el.valueAsNumber)}))
-    if(updates.some(({hours:h})=>h.some((v,i)=>i%2===0&&(v==null)!==(h[i+1]==null)))){
+    const hours=[...form.querySelectorAll('input')].map(el=>el.value===''?null:el.valueAsNumber)
+    if(hours.some((v,i)=>i%2===0&&(v==null)!==(hours[i+1]==null))){
       note.textContent='請成對填寫導入前與導入後工時。';return
     }
     save.disabled=true
     note.textContent='儲存中…'
     try{
-      for(const {r,hours} of updates){
-        if(ticket!==revision)return
-        if(hours.every((v,i)=>v===r.hours[i]))continue
-        const next=await api.saveReportWorkHours(r.group,r.month+'-01',hours,r.revision)
+      if(ticket!==revision)return
+      if(hours.some((v,i)=>v!==company.hours[i])){
+        const next=await api.saveReportWorkHours(null,company.month+'-01',hours,company.revision)
         if(ticket!==revision)return
         if(!Number.isInteger(next))throw Error()
-        r.hours=hours
-        r.revision=next
+        company.hours=hours
+        company.revision=next
         render()
       }
       if(dialog.contains(form))dialog.close()
     }catch{
-      note.textContent='部分工時未儲存，請確認權限及連線，重新整理後核對各群組。'
+      note.textContent='工時未儲存，請重新整理並確認最新資料、權限與連線。'
     }finally{save.disabled=false}
   }
   dialog.showModal()

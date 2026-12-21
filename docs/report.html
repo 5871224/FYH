@@ -6,20 +6,20 @@
 <template id="dashboard"><div class="row heading"><div><h1>排班系統成效月報</h1><p id="summary"></p></div><div class="filters"><span class="tag" id="source">正式資料</span><select id="month" aria-label="月份"></select><select id="team" aria-label="群組"></select><b class="printonly" id="scope"></b></div></div>
 <div class="grid" id="cards"></div>
 <div class="grid plots"><article><div class="row"><h2>打卡趨勢</h2><div class="filters"><span class="legend"><i class="dot" style="--c:#bf5a24"></i>打卡人數占比</span><span class="legend"><i class="dot" style="--c:#23786c"></i>打卡完整率</span></div></div><div class="scroll" id="trend"></div></article>
-<article><h2>排班打卡分布</h2><div class="ringbox" id="ring"></div><div class="note" id="check"></div></article></div>
+<article><h2>排班打卡分布（班）</h2><div class="ringbox" id="ring"></div><div class="note" id="check"></div></article></div>
 <div class="grid attendance">
 <article><div class="row"><h2>出勤時數</h2><small>小時</small></div><div id="durations"></div></article>
 <article><div class="row"><h2>打卡方式</h2><small>次</small></div><div id="methods"></div></article>
 <article><div class="row"><h2>打卡異常</h2><b id="issueCount"></b></div><div id="issues"></div></article>
 </div>
-<div class="grid bottom"><article><div class="row"><h2>導入前後工時</h2><small>管理員填報 · 小時／月</small></div><div id="work"></div></article><article><div class="row"><h2>群組表現</h2><small>依所選月份統計</small></div><div class="scroll"><table><thead><tr><th>群組</th><th>打卡／排班人數</th><th>排班數</th><th>打卡完整率</th><th>缺一次</th><th>未打卡</th></tr></thead><tbody id="detail"></tbody></table></div></article></div>
+<div class="grid bottom"><article><div class="row"><h2>導入前後工時</h2><small>全公司共用 · 小時／月</small></div><div id="work"></div></article><article><div class="row"><h2>群組表現</h2><small>依所選月份統計</small></div><div class="scroll"><table><thead><tr><th>群組</th><th>打卡／排班人數</th><th>排班數</th><th>打卡完整率</th><th>缺一次</th><th>未打卡</th></tr></thead><tbody id="detail"></tbody></table></div></article></div>
 <footer id="foot"></footer></template>
 <dialog id="info"><div class="row"><h2>統計方式</h2><button onclick="info.close()">關閉</button></div>
 <p>以台灣時間昨日為截止日，僅列入有報表權限的啟用群組。依簽到簿的人員及任職範圍，排除不顯示單位。歷史月份按目前群組歸屬呈現。</p>
-<p>有班別的日期計為一班，含休假日排班。每位員工在當月排班日有至少一次上下班時間紀錄，就計為一名有打卡紀錄的人員。含人工補登，不能據此推算登入率。</p>
+<p>有班別的日期計為一班，含休假日排班。每位員工在當月排班日有至少一次上下班時間紀錄，就計為一名有打卡紀錄的人員。含人工補登，不能據此推算登入率。上下班都有打卡仍可能遲到、早退或有其他異常。</p>
 <p>打卡完整率為上下班都有紀錄的班次占比。打卡人數占比為有打卡紀錄的人數除以排班人數。缺卡不代表缺勤，無班次時比率顯示「—」。</p>
-<p>自 2026 年 10 月起，趨勢最多顯示六個月。工時由管理員依相同工作量估算或實測，與打卡時數分開統計。節省率＝（導入前－導入後）÷ 導入前。導入前為零不計百分比。排班及算薪只加總已填群組，審核工時每月全公司共用一筆。</p>
+<p>自 2026 年 10 月起，趨勢最多顯示六個月。工時由管理員依相同工作量估算或實測，與打卡時數分開統計。節省率＝（導入前－導入後）÷ 導入前。導入前為零不計百分比。排班、算薪及審核工時每月全公司共用一筆，不隨群組切換。</p>
 <p>上班及加班取簽到簿登錄時數。全天請假計 8 小時，部分請假依起訖時間計算，排除例假及休息日，包含沒有班別的請假。</p>
 <p>打卡方式按上、下班各計一次，包含未排班打卡。人工補登、修改或來源不明另列。異常依簽到審核項目逐項計次，同日缺上下班各計一次。</p></dialog>
 <dialog id="editor"></dialog>
-<script src="./app-config.js"></script><script src="./report.js?v=20261221-attendance"></script></body></html>
+<script src="./app-config.js"></script><script src="./report.js?v=20261221-company"></script></body></html>

@@ -224,4 +224,4 @@ node --test tests/schedule-group-period-loading.test.js
 ## 獨立排班月報
 直接開啟 /report.html。使用 web:publish 建置。正式資料庫須先套用 report_work_hours 增量更新。read_report_months 讀取授權群組月統計，save_report_work_hours 以版本檢查儲存工時。
 
-月報出勤與全公司共用審核工時需套用 report_attendance_and_shared_review。read_report_months 回傳選定月份的出勤總計和逐項異常，save_report_work_hours 支援按月共用審核工時。
+依序套用 report_attendance_and_shared_review 與 report_company_hours。排班、算薪與審核由全公司按月共用，切換群組只篩選出勤統計。

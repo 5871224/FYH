@@ -3229,23 +3229,24 @@ svg+='<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="3" stroke-
 trend.innerHTML=svg+'</svg>'
 let offset=0,parts=[['完整打卡',b-c-d,green],['缺一次',c,gold],['未打卡',d,red]]
 ring.innerHTML='<svg viewBox="0 0 180 180" role="img" aria-label="打卡狀態占比"><circle cx="90" cy="90" r="73" fill="none" stroke="#eee9df" stroke-width="19"/>'+parts.map(([l,k,col])=>{let p=b?k*100/b:0;offset+=p;return '<circle cx="90" cy="90" r="73" fill="none" stroke="'+col+'" stroke-width="19" pathLength="100" stroke-dasharray="'+p+' 100" stroke-dashoffset="'+(p-offset)+'" transform="rotate(-90 90 90)"/>'}).join('')+'<text x="90" y="91" text-anchor="middle" font-size="30" font-weight="700" fill="#382b24">'+pct(v)+'</text><text x="90" y="114" text-anchor="middle" font-size="14" fill="#786b60">完整率</text></svg><div class="keys">'+parts.map(([l,k,col])=>'<div class="row"><span class="legend"><i class="dot" style="--c:'+col+'"></i>'+l+'</span><b>'+fmt(k)+'</b></div>').join('')+'</div>'
-check.textContent=d?'優先核對 '+fmt(d)+' 班未打卡紀錄，再確認是否需補登。':c?'請核對 '+fmt(c)+' 班缺少的上班或下班紀錄。':b?'所有應出勤班次皆已完整打卡。':'本月沒有應出勤班次。'
 const totals=attendanceTotals(rows)
+const missing=(totals.issues['未打上班']??0)+(totals.issues['未打下班']??0)
+check.textContent=b?'缺卡 '+fmt(c+2*d)+' 次（缺一次 '+fmt(c)+' 班＋未打卡 '+fmt(d)+' 班 × 2）'+
+  (missing!==c+2*d?'。異常列入 '+fmt(missing)+' 次缺卡，請核對班別起訖時間。':'。'):'本月沒有應出勤班次。'
 const statLine=(title,value)=>'<div class="row"><span>'+esc(title)+'</span><b>'+fmt(value)+'</b></div>'
 view.querySelector('#durations').innerHTML=statLine('上班',totals.regular/60)+statLine('加班',totals.overtime/60)+statLine('請假',totals.leave/60)+
   (totals.incomplete?'<small>另有 '+fmt(totals.incomplete)+' 筆請假缺少起訖時間，未計入。</small>':'')
 view.querySelector('#methods').innerHTML=statLine('GPS',totals.gps)+statLine('IP',totals.ip)+statLine('人工／未記錄',totals.unknown)
-view.querySelector('#issueCount').textContent=fmt(totals.issueCount)+' 次'
+view.querySelector('#issueCount').textContent=fmt(totals.issueCount)+' 次（缺卡 '+fmt(missing)+'、其他 '+fmt(totals.issueCount-missing)+'）'
 view.querySelector('#issues').innerHTML=Object.entries(totals.issues).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]).map(([k,n])=>statLine(k,n)).join('')||'<small>無異常</small>'
-work.innerHTML=['排班','算薪','審核（全公司）'].map((label,i)=>{
-  const h=i===2?compareHours([rows[0].sharedReview],0):compareHours(rows,i*2)
+work.innerHTML=['排班','算薪','審核'].map((label,i)=>{
+  const h=compareHours([rows[0].company],i*2)
   if(!h)return '<div class="effort"><b>'+label+'</b>　尚未填報</div>'
-  const {before,after,count,saved,rate}=h
+  const {before,after,saved,rate}=h
   const bars=[['導入前',before,'#cbb5a0'],['導入後',after,green]].map(([title,hours,color])=>
     '<span>'+title+'</span><div class="track"><div style="width:'+hours*100/Math.max(before,after,0.01)+'%;background:'+color+'"></div></div><b>'+fmt(hours)+'</b>').join('')
   const effect=saved===0?'工時持平':(saved>0?'節省 ':'增加 ')+fmt(Math.abs(saved))+' 小時'+(rate==null?'':'（'+pct(Math.abs(rate))+'）')
-  return '<div class="effort"><div class="row"><b>'+label+'</b><strong>'+effect+'</strong></div><div class="hours">'+bars+'</div>'+
-    (i!==2&&count<rows.length?'<small>僅計已填報的 '+count+' / '+rows.length+' 個群組</small>':'')+'</div>'
+  return '<div class="effort"><div class="row"><b>'+label+'</b><strong>'+effect+'</strong></div><div class="hours">'+bars+'</div></div>'
 }).join('')
 detail.innerHTML=rows.map(r=>{let o=sum([r]);return '<tr><td>'+esc(r.name)+'</td><td>'+fmt(o.a)+' / '+fmt(o.n)+'</td><td>'+fmt(o.b)+'</td><td>'+pct(o.v)+'</td><td>'+fmt(o.c)+'</td><td>'+fmt(o.d)+'</td></tr>'}).join('')
 foot.textContent='來源：福圓號班表與打卡 ｜ 統計至 '+cutoff+' ｜ 含補登，按目前人員歸屬統計。導入前後工時由管理員填報。'
@@ -3302,8 +3303,8 @@ async function loadReport(selected='',filter=''){
     data=results.filter(row=>allowed.some(g=>g.id===row.group))
     const current=data.filter(r=>r.month===m)
     if(!current.length)throw Error('資料讀取失敗')
-    const sharedReview={group:null,name:'全公司共用',month:m,hours:current[0].review,revision:current[0].reviewRevision}
-    for(const row of current)row.sharedReview=sharedReview
+    const company={month:m,hours:current[0].hours,revision:current[0].revision}
+    for(const row of current)row.company=company
     cutoff=m===months[0]?until:new Date(Date.parse(shiftMonth(m,1)+'-01')-86400000).toISOString().slice(0,10)
     view.replaceChildren(document.getElementById('dashboard').content.cloneNode(true))
     const month=view.querySelector('#month'),team=view.querySelector('#team')
@@ -3319,7 +3320,7 @@ async function loadReport(selected='',filter=''){
       ['列印 / 存成 PDF',()=>window.print()]
     ]
     if(actor.commonPermissions?.includes('settings')){
-      controls.unshift(['填報工時',()=>editHours(current.filter(r=>!team.value||r.group===team.value),ticket)])
+      controls.unshift(['填報工時',()=>editHours(company,ticket)])
     }
     actions.replaceChildren(...controls.map(([label,handler])=>{
       const button=document.createElement('button')
@@ -3343,41 +3344,39 @@ window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 window.addEventListener('storage',e=>{if(!e.key||e.key.startsWith('scheduler.supabase.session.')&&!e.newValue)location.reload()})
 api.initializeAuth().then(({profile})=>profile?loadReport():login()).catch(()=>login('請重新登入。'))
 
-function editHours(rows,ticket){
-  rows=[...rows,rows[0].sharedReview]
+function editHours(company,ticket){
   const dialog=document.getElementById('editor')
-  dialog.innerHTML='<div class="row"><h2>'+rows[0].month+'　填報工時</h2><button type="button" aria-label="關閉">✕</button></div>'+
-    '<p>每月工時以 0.5 小時為單位，未統計時兩欄留空。審核工時由所有群組共用。</p>'
+  dialog.innerHTML='<div class="row"><h2>'+company.month+'　填報工時</h2><button type="button" aria-label="關閉">✕</button></div>'+
+    '<p>每月工時以 0.5 小時為單位，未統計時兩欄留空。</p>'
   dialog.querySelector('button').onclick=()=>dialog.close()
   const form=document.createElement('form')
-  form.innerHTML=rows.map(r=>'<fieldset><legend>'+esc(r.name)+'</legend>'+
-    (r.group===null?['審核']:['排班','算薪']).map((task,i)=>'<div class="pair"><b>'+task+'</b>'+['導入前','導入後'].map((title,j)=>
-      '<label>'+title+'<input type="number" inputmode="decimal" min="0" max="999999.5" step="0.5" value="'+(r.hours[2*i+j]??'')+'"></label>').join('')+'</div>').join('')+'</fieldset>').join('')+
+  form.innerHTML='<fieldset><legend>全公司共用</legend>'+
+    ['排班','算薪','審核'].map((task,i)=>'<div class="pair"><b>'+task+'</b>'+['導入前','導入後'].map((title,j)=>
+      '<label>'+title+'<input type="number" inputmode="decimal" min="0" max="999999.5" step="0.5" value="'+(company.hours[2*i+j]??'')+'"></label>').join('')+'</div>').join('')+ '</fieldset>'+
     '<p role="alert"></p><button class="primary">儲存</button>'
   dialog.append(form)
   const save=form.querySelector('button'),note=form.querySelector('p')
   form.onsubmit=async event=>{
     event.preventDefault()
-    const updates=rows.map((r,i)=>({r,hours:[...form.querySelectorAll('fieldset')[i].querySelectorAll('input')].map(el=>el.value===''?null:el.valueAsNumber)}))
-    if(updates.some(({hours:h})=>h.some((v,i)=>i%2===0&&(v==null)!==(h[i+1]==null)))){
+    const hours=[...form.querySelectorAll('input')].map(el=>el.value===''?null:el.valueAsNumber)
+    if(hours.some((v,i)=>i%2===0&&(v==null)!==(hours[i+1]==null))){
       note.textContent='請成對填寫導入前與導入後工時。';return
     }
     save.disabled=true
     note.textContent='儲存中…'
     try{
-      for(const {r,hours} of updates){
-        if(ticket!==revision)return
-        if(hours.every((v,i)=>v===r.hours[i]))continue
-        const next=await api.saveReportWorkHours(r.group,r.month+'-01',hours,r.revision)
+      if(ticket!==revision)return
+      if(hours.some((v,i)=>v!==company.hours[i])){
+        const next=await api.saveReportWorkHours(null,company.month+'-01',hours,company.revision)
         if(ticket!==revision)return
         if(!Number.isInteger(next))throw Error()
-        r.hours=hours
-        r.revision=next
+        company.hours=hours
+        company.revision=next
         render()
       }
       if(dialog.contains(form))dialog.close()
     }catch{
-      note.textContent='部分工時未儲存，請確認權限及連線，重新整理後核對各群組。'
+      note.textContent='工時未儲存，請重新整理並確認最新資料、權限與連線。'
     }finally{save.disabled=false}
   }
   dialog.showModal()
