@@ -8,15 +8,18 @@ scope.textContent=m+' · '+team.selectedOptions[0].text
 summary.textContent=m+'-01 至 '+cutoff+' ｜ '+fmt(a)+' 人有打卡紀錄，'+fmt(b-c-d)+' 班打卡完整。'
 cards.innerHTML=[['有打卡紀錄',fmt(a)+'<em>人</em>','共 '+fmt(n)+' 人有排班'],['排班班次',fmt(b)+'<em>班</em>',rows.length+' 個群組'],['打卡完整率',pct(v),fmt(c+d)+' 班打卡不完整'],['打卡人數占比',pct(u),'有打卡紀錄／排班人數']].map(([name,num,sub],i)=>'<article class="metric"><div class="row">'+name+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg></div><strong>'+num+'</strong><small>'+sub+'</small></article>').join('')
 let dates=reportMonths(m).slice(0,6).reverse(),series=dates.map(k=>sum(list(k)))
-let low=Math.max(0,Math.min(80,Math.floor((Math.min(...series.flatMap(o=>[o.u??100,o.v??100]))-2)/10)*10)),x=i=>dates.length===1?320:56+i*530/(dates.length-1),y=z=>26+(100-z)*150/(100-low)
-let svg='<svg class="chart" viewBox="0 0 638 225" role="img" aria-label="打卡人數占比與打卡完整率" font-size="13" fill="#736457">'
+let low=Math.max(0,Math.min(80,Math.floor((Math.min(...series.map(o=>o.v??100))-2)/10)*10)),x=i=>dates.length===1?320:56+i*530/(dates.length-1),y=z=>26+(100-z)*150/(100-low)
+let svg='<svg class="chart" viewBox="0 0 638 225" role="img" aria-label="打卡完整率趨勢" font-size="13" fill="#736457">'
 for(let i=0;i<=4;i++){let z=low+i*(100-low)/4;svg+='<path d="M47 '+y(z)+'H618" stroke="#e8e1d7" stroke-dasharray="4 4"/><text x="41" y="'+(y(z)+5)+'" text-anchor="end">'+z+'%</text>'}
 dates.forEach((k,i)=>svg+='<text x="'+x(i)+'" y="219" text-anchor="middle">'+k.slice(5)+' 月</text>')
-for(let [key,color] of [['u',orange],['v',green]]){
 let path='',dots=''
-series.forEach((o,i)=>{let z=o[key];if(z==null)return;let X=x(i),Y=y(z);path+=(series[i-1]?.[key]!=null?'L':'M')+X+' '+Y;let above=o.u==null||o.v==null?true:key=='v'?o.v>=o.u:o.u>o.v
-dots+='<circle cx="'+X+'" cy="'+Y+'" r="5" stroke="white" stroke-width="2" fill="'+color+'"/><text text-anchor="middle" x="'+X+'" y="'+(Y+(above?-11:19))+'" fill="'+color+'" font-weight="600">'+pct(z)+'</text>'})
-svg+='<path d="'+path+'" fill="none" stroke="'+color+'" stroke-width="3" stroke-linejoin="round"/>'+dots}
+series.forEach((o,i)=>{
+  if(o.v==null)return
+  const X=x(i),Y=y(o.v)
+  path+=(series[i-1]?.v!=null?'L':'M')+X+' '+Y
+  dots+='<circle cx="'+X+'" cy="'+Y+'" r="5" stroke="white" stroke-width="2" fill="'+green+'"/><text text-anchor="middle" x="'+X+'" y="'+(Y-11)+'" fill="'+green+'" font-weight="600">'+pct(o.v)+'</text>'
+})
+svg+='<path d="'+path+'" fill="none" stroke="'+green+'" stroke-width="3" stroke-linejoin="round"/>'+dots
 trend.innerHTML=svg+'</svg>'
 const totals=attendanceTotals(rows)
 const colors=[orange,green,gold,'#546794','#925083','#548fa2','#89582c','#749348','#bf6b83','#68605b']
