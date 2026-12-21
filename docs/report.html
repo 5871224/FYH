@@ -1,12 +1,12 @@
 <!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>福圓號｜排班系統成效月報</title>
-<link rel="stylesheet" href="./report.css?v=20261221-punch"><body>
+<link rel="stylesheet" href="./report.css?v=20261221-combined"><body>
 <div class="bar"><header><div class="brand"><svg width="43" height="43" viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="22" fill="#8b4327"/><g fill="none" stroke="#ffe7bc" stroke-width="2" stroke-linecap="round"><path d="M8 28Q6 20 14 17Q20 11 29 16Q38 20 36 28Q22 35 8 28ZM20 15Q14 19 14 24M26 15Q30 18 30 23M22 15V23M17 11l-2-3m8 2 1-4m5 6 3-3"/></g></svg>福圓號 <span>排班管理</span></div>
 <a href="./">返回排班系統</a><nav id="actions"></nav></header></div>
 <main><p id="message" role="status">正在確認登入狀態…</p><div id="view"></div></main>
 <template id="dashboard"><div class="row heading"><div><h1>排班系統成效月報</h1><p id="summary"></p></div><div class="filters"><span class="tag" id="source">正式資料</span><select id="month" aria-label="月份"></select><select id="team" aria-label="群組"></select><b class="printonly" id="scope"></b></div></div>
 <div class="grid" id="cards"></div>
 <div class="grid attendance">
-<article><div class="row"><h2>打卡分布</h2><small id="punchCount"></small></div><div class="ringbox" id="ring"></div><div id="punchIssues"></div></article>
+<article><div class="row"><h2>打卡分布</h2></div><div class="ringbox" id="ring"></div><div id="punchIssues"></div></article>
 <article><div class="row"><h2>出勤時數</h2><small>小時</small></div><div id="durations"></div></article>
 </div>
 <div class="grid bottom">
@@ -15,12 +15,5 @@
 <article><div class="row"><h2>導入前後工時</h2><small>全公司共用 · 小時／月</small></div><div id="work"></div></article>
 </div>
 <footer id="foot"></footer></template>
-<dialog id="info"><div class="row"><h2>統計方式</h2><button onclick="info.close()">關閉</button></div>
-<p>以台灣時間昨日為截止日，僅列入有報表權限的啟用群組。依簽到簿的人員及任職範圍，排除不顯示單位。歷史月份按目前群組歸屬呈現。</p>
-<p>有班別的日期計為一班，含休假日排班。每位員工在當月排班日有至少一次上下班時間紀錄，就計為一名有打卡紀錄的人員。含人工補登，不能據此推算登入率。上下班都有打卡仍可能遲到、早退或有其他異常。</p>
-<p>打卡完整率為上下班都有紀錄的班次占比。缺卡不代表缺勤，無班次時比率顯示「—」。</p>
-<p>工時由管理員依相同工作量估算或實測，與打卡時數分開統計。節省率＝（導入前－導入後）÷ 導入前。導入前為零不計百分比。排班、算薪及審核工時每月全公司共用一筆，不隨群組切換。</p>
-<p>上班及加班取簽到簿登錄時數。全天請假計 8 小時，部分請假依起訖時間計算，排除例假及休息日，包含沒有班別的請假。明細只列出有時數的假別，先加總分鐘再換算小時。</p>
-<p>打卡方式按上、下班各計一次，包含未排班打卡。人工補登、修改或來源不明另列。圓環按上、下班實際打卡各計一次。遲到只算上班異常，早退只算下班異常，地點不符按該次計。無排班、班別時間不全或上下班時間顛倒時，涉及的打卡各算異常一次。漏打和加班不完整只列明細。異常依簽到審核項目逐項計次，同日缺上下班各計一次。</p></dialog>
 <dialog id="editor"></dialog>
-<script src="./app-config.js"></script><script src="./report.js?v=20261221-punch"></script></body></html>
+<script src="./app-config.js"></script><script src="./report.js?v=20261221-combined"></script></body></html>

@@ -6,7 +6,6 @@ function clearReport(){
   editor.close()
   editor.replaceChildren()
   data=[]
-  document.getElementById('info').close()
   actions.replaceChildren()
   view.replaceChildren()
 }
@@ -59,21 +58,13 @@ async function loadReport(selected='',filter=''){
     team.value=current.some(g=>g.group===filter)?filter:''
     team.onchange=render
     month.onchange=()=>loadReport(month.value,team.value)
-    const controls=[
-      ['指標說明',()=>document.getElementById('info').showModal()],
-      ['重新整理',()=>loadReport(m,team.value)],
-      ['列印 / 存成 PDF',()=>window.print()]
-    ]
     if(actor.commonPermissions?.includes('settings')){
-      controls.unshift(['填報工時',()=>editHours(company,ticket)])
+      const edit=document.createElement('button')
+      edit.textContent='填報工時'
+      edit.className='primary'
+      edit.onclick=()=>editHours(company,ticket)
+      actions.replaceChildren(edit,document.getElementById('logout'))
     }
-    actions.replaceChildren(...controls.map(([label,handler])=>{
-      const button=document.createElement('button')
-      button.textContent=label
-      if(label==='填報工時')button.className='primary'
-      button.onclick=handler
-      return button
-    }),document.getElementById('logout'))
     render()
     message.textContent=''
   }catch(err){

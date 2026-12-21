@@ -8,17 +8,20 @@ scope.textContent=m+' · '+team.selectedOptions[0].text
 summary.textContent=m+'-01 至 '+cutoff+' ｜ '+fmt(a)+' 人有打卡紀錄，'+fmt(b-c-d)+' 班打卡完整。'
 cards.innerHTML=[['有打卡紀錄',fmt(a)+'<em>人</em>','共 '+fmt(n)+' 人有排班'],['排班班次',fmt(b)+'<em>班</em>',rows.length+' 個群組'],['打卡完整率',pct(v),fmt(c+d)+' 班打卡不完整']].map(([name,num,sub],i)=>'<article class="metric"><div class="row">'+name+'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="'+icons[i]+'"/></svg></div><strong>'+num+'</strong><small>'+sub+'</small></article>').join('')
 const totals=attendanceTotals(rows)
-const punchRing=(title,total,ok)=>{
-  const bad=total-ok
-  const arc=total?'<circle cx="80" cy="80" r="66" fill="none" stroke="'+orange+'" stroke-width="14"/><circle cx="80" cy="80" r="66" fill="none" stroke="'+green+'" stroke-width="14" pathLength="100" stroke-dasharray="'+(100*ok/total)+' 100" transform="rotate(-90 80 80)"/>':''
-  return '<div class="punch"><svg viewBox="0 0 160 160" role="img" aria-label="'+title+'打卡 '+fmt(total)+' 次"><circle cx="80" cy="80" r="66" fill="none" stroke="#eee9df" stroke-width="14"/>'+arc+
-    '<text x="80" y="79" text-anchor="middle" font-size="28" font-weight="700" fill="#382b24">'+fmt(total)+'</text><text x="80" y="101" text-anchor="middle" font-size="14" fill="#786b60">'+title+'打卡（次）</text></svg>'+
-    '<div class="row"><span class="legend"><i class="dot" style="--c:'+green+'"></i>正常</span><b>'+fmt(ok)+'</b></div>'+
-    '<div class="row"><span class="legend"><i class="dot" style="--c:'+orange+'"></i>異常</span><b>'+fmt(bad)+'</b></div></div>'
-}
-ring.innerHTML=punchRing('上班',totals.inTotal,totals.inOk)+punchRing('下班',totals.outTotal,totals.outOk)
-view.querySelector('#punchCount').textContent='共 '+fmt(totals.inTotal+totals.outTotal)+' 次'
-view.querySelector('#punchIssues').innerHTML=Object.entries(totals.issues).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]).map(([label,n])=>'<span>'+esc(label)+' '+fmt(n)+' 次</span>').join('')
+const total=totals.inTotal+totals.outTotal
+const colors=[green,orange,'#d49a2b','#53689b','#964a72','#568e9e','#8e622c','#738d43','#a95151','#68605b']
+const parts=Object.entries(totals.distribution).sort(([a,x],[b,y])=>a==='正常'?-1:b==='正常'?1:y-x)
+let offset=0
+const arcs=parts.map(([,count],i)=>{
+  const size=total?100*count/total:0
+  const arc='<circle cx="90" cy="90" r="73" fill="none" stroke="'+colors[i%colors.length]+'" stroke-width="18" pathLength="100" stroke-dasharray="'+size+' 100" stroke-dashoffset="'+(-offset)+'" transform="rotate(-90 90 90)"/>'
+  offset+=size
+  return arc
+}).join('')
+ring.innerHTML='<svg viewBox="0 0 180 180" role="img" aria-label="實際打卡共 '+fmt(total)+' 次"><circle cx="90" cy="90" r="73" fill="none" stroke="#eee9df" stroke-width="18"/>'+arcs+
+  '<text x="90" y="89" text-anchor="middle" font-size="28" font-weight="700" fill="#382b24">'+fmt(total)+'</text><text x="90" y="113" text-anchor="middle" font-size="14" fill="#786b60">打卡次數</text></svg><div class="punch">'+
+  parts.map(([label,n],i)=>'<div class="row"><span class="legend"><i class="dot" style="--c:'+colors[i%colors.length]+'"></i>'+esc(label)+'</span><b>'+fmt(n)+' 次</b></div>').join('')+'</div>'
+view.querySelector('#punchIssues').innerHTML=['未打上班','未打下班','加班不完整'].filter(k=>totals.issues[k]>0).map(k=>'<span>'+k+' '+fmt(totals.issues[k])+' 次</span>').join('')
 const statLine=(title,value)=>'<div class="row"><span>'+esc(title)+'</span><b>'+fmt(value)+'</b></div>'
 const fullNames=new Map([['特','特休'],['事','事假'],['病','病假'],['喪','喪假'],['公','公假'],['生理','生理假'],['國定','國定假日'],['颱風','颱風假'],['曠','曠職']])
 const breakdown=totals.leaveTypes.map(item=>statLine(fullNames.get(item.name)??item.name,item.minutes/60)).join('')

@@ -23,7 +23,7 @@ function compareHours(rows,offset){
 
 function attendanceTotals(rows){
   const totals={regular:0,overtime:0,leave:0,incomplete:0,gps:0,ip:0,unknown:0,inTotal:0,outTotal:0,inOk:0,outOk:0}
-  const issues={},byCode=new Map()
+  const issues={},distribution={正常:0},byCode=new Map()
   for(const {stats} of rows){
     for(const key of Object.keys(totals))totals[key]+=stats[key]
     for(const item of stats.leaveTypes??[]){
@@ -31,8 +31,9 @@ function attendanceTotals(rows){
       if(current)current.minutes+=item.minutes
       else byCode.set(item.code,{...item})
     }
+    for(const [label,n] of Object.entries(stats.distribution))distribution[label]=(distribution[label]??0)+n
     for(const [name,count] of Object.entries(stats.issues))issues[name]=(issues[name]??0)+count
   }
   const leaveTypes=[...byCode.values()].sort((a,b)=>a.position-b.position||a.code.localeCompare(b.code))
-  return {...totals,leaveTypes,issues,issueCount:Object.values(issues).reduce((a,b)=>a+b,0)}
+  return {...totals,distribution,leaveTypes,issues,issueCount:Object.values(issues).reduce((a,b)=>a+b,0)}
 }
