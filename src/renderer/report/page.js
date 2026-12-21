@@ -48,6 +48,8 @@ async function loadReport(selected='',filter=''){
     data=results.filter(row=>allowed.some(g=>g.id===row.group))
     const current=data.filter(r=>r.month===m)
     if(!current.length)throw Error('資料讀取失敗')
+    const sharedReview={group:null,name:'全公司共用',month:m,hours:current[0].review,revision:current[0].reviewRevision}
+    for(const row of current)row.sharedReview=sharedReview
     cutoff=m===months[0]?until:new Date(Date.parse(shiftMonth(m,1)+'-01')-86400000).toISOString().slice(0,10)
     view.replaceChildren(document.getElementById('dashboard').content.cloneNode(true))
     const month=view.querySelector('#month'),team=view.querySelector('#team')
@@ -88,13 +90,14 @@ window.addEventListener('storage',e=>{if(!e.key||e.key.startsWith('scheduler.sup
 api.initializeAuth().then(({profile})=>profile?loadReport():login()).catch(()=>login('請重新登入。'))
 
 function editHours(rows,ticket){
+  rows=[...rows,rows[0].sharedReview]
   const dialog=document.getElementById('editor')
   dialog.innerHTML='<div class="row"><h2>'+rows[0].month+'　填報工時</h2><button type="button" aria-label="關閉">✕</button></div>'+
-    '<p>請以相同工作量填寫每月總工時，單位為小時。請以半小時為單位填寫，未統計的項目請兩欄都留空。</p>'
+    '<p>每月工時以 0.5 小時為單位，未統計時兩欄留空。審核工時由所有群組共用。</p>'
   dialog.querySelector('button').onclick=()=>dialog.close()
   const form=document.createElement('form')
   form.innerHTML=rows.map(r=>'<fieldset><legend>'+esc(r.name)+'</legend>'+
-    ['排班','算薪'].map((task,i)=>'<div class="pair"><b>'+task+'</b>'+['導入前','導入後'].map((title,j)=>
+    (r.group===null?['審核']:['排班','算薪']).map((task,i)=>'<div class="pair"><b>'+task+'</b>'+['導入前','導入後'].map((title,j)=>
       '<label>'+title+'<input type="number" inputmode="decimal" min="0" max="999999.5" step="0.5" value="'+(r.hours[2*i+j]??'')+'"></label>').join('')+'</div>').join('')+'</fieldset>').join('')+
     '<p role="alert"></p><button class="primary">儲存</button>'
   dialog.append(form)
@@ -102,7 +105,7 @@ function editHours(rows,ticket){
   form.onsubmit=async event=>{
     event.preventDefault()
     const updates=rows.map((r,i)=>({r,hours:[...form.querySelectorAll('fieldset')[i].querySelectorAll('input')].map(el=>el.value===''?null:el.valueAsNumber)}))
-    if(updates.some(({hours:h})=>[0,2].some(i=>(h[i]==null)!==(h[i+1]==null)))){
+    if(updates.some(({hours:h})=>h.some((v,i)=>i%2===0&&(v==null)!==(h[i+1]==null)))){
       note.textContent='請成對填寫導入前與導入後工時。';return
     }
     save.disabled=true

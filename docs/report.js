@@ -3196,6 +3196,16 @@ function compareHours(rows,offset){
   return {count:pairs.length,before:before/100,after:after/100,saved:(before-after)/100,rate:before?100*(before-after)/before:null}
 }
 
+function attendanceTotals(rows){
+  const totals={regular:0,overtime:0,leave:0,incomplete:0,gps:0,ip:0,unknown:0}
+  const issues={}
+  for(const {stats} of rows){
+    for(const key of Object.keys(totals))totals[key]+=stats[key]
+    for(const [name,count] of Object.entries(stats.issues))issues[name]=(issues[name]??0)+count
+  }
+  return {...totals,issues,issueCount:Object.values(issues).reduce((a,b)=>a+b,0)}
+}
+
 ;
 const fmt=n=>n.toLocaleString('zh-TW',{maximumFractionDigits:2}),pct=n=>n==null?'—':n.toFixed(1)+'%',esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const orange='#bf5a24',green='#23786c',gold='#eba745',red='#af5134'
@@ -3220,15 +3230,22 @@ trend.innerHTML=svg+'</svg>'
 let offset=0,parts=[['完整打卡',b-c-d,green],['缺一次',c,gold],['未打卡',d,red]]
 ring.innerHTML='<svg viewBox="0 0 180 180" role="img" aria-label="打卡狀態占比"><circle cx="90" cy="90" r="73" fill="none" stroke="#eee9df" stroke-width="19"/>'+parts.map(([l,k,col])=>{let p=b?k*100/b:0;offset+=p;return '<circle cx="90" cy="90" r="73" fill="none" stroke="'+col+'" stroke-width="19" pathLength="100" stroke-dasharray="'+p+' 100" stroke-dashoffset="'+(p-offset)+'" transform="rotate(-90 90 90)"/>'}).join('')+'<text x="90" y="91" text-anchor="middle" font-size="30" font-weight="700" fill="#382b24">'+pct(v)+'</text><text x="90" y="114" text-anchor="middle" font-size="14" fill="#786b60">完整率</text></svg><div class="keys">'+parts.map(([l,k,col])=>'<div class="row"><span class="legend"><i class="dot" style="--c:'+col+'"></i>'+l+'</span><b>'+fmt(k)+'</b></div>').join('')+'</div>'
 check.textContent=d?'優先核對 '+fmt(d)+' 班未打卡紀錄，再確認是否需補登。':c?'請核對 '+fmt(c)+' 班缺少的上班或下班紀錄。':b?'所有應出勤班次皆已完整打卡。':'本月沒有應出勤班次。'
-work.innerHTML=['排班','算薪'].map((label,i)=>{
-  const h=compareHours(rows,i*2)
+const totals=attendanceTotals(rows)
+const statLine=(title,value)=>'<div class="row"><span>'+esc(title)+'</span><b>'+fmt(value)+'</b></div>'
+view.querySelector('#durations').innerHTML=statLine('上班',totals.regular/60)+statLine('加班',totals.overtime/60)+statLine('請假',totals.leave/60)+
+  (totals.incomplete?'<small>另有 '+fmt(totals.incomplete)+' 筆請假缺少起訖時間，未計入。</small>':'')
+view.querySelector('#methods').innerHTML=statLine('GPS',totals.gps)+statLine('IP',totals.ip)+statLine('人工／未記錄',totals.unknown)
+view.querySelector('#issueCount').textContent=fmt(totals.issueCount)+' 次'
+view.querySelector('#issues').innerHTML=Object.entries(totals.issues).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]).map(([k,n])=>statLine(k,n)).join('')||'<small>無異常</small>'
+work.innerHTML=['排班','算薪','審核（全公司）'].map((label,i)=>{
+  const h=i===2?compareHours([rows[0].sharedReview],0):compareHours(rows,i*2)
   if(!h)return '<div class="effort"><b>'+label+'</b>　尚未填報</div>'
   const {before,after,count,saved,rate}=h
   const bars=[['導入前',before,'#cbb5a0'],['導入後',after,green]].map(([title,hours,color])=>
     '<span>'+title+'</span><div class="track"><div style="width:'+hours*100/Math.max(before,after,0.01)+'%;background:'+color+'"></div></div><b>'+fmt(hours)+'</b>').join('')
   const effect=saved===0?'工時持平':(saved>0?'節省 ':'增加 ')+fmt(Math.abs(saved))+' 小時'+(rate==null?'':'（'+pct(Math.abs(rate))+'）')
   return '<div class="effort"><div class="row"><b>'+label+'</b><strong>'+effect+'</strong></div><div class="hours">'+bars+'</div>'+
-    (count<rows.length?'<small>僅計已填報的 '+count+' / '+rows.length+' 個群組</small>':'')+'</div>'
+    (i!==2&&count<rows.length?'<small>僅計已填報的 '+count+' / '+rows.length+' 個群組</small>':'')+'</div>'
 }).join('')
 detail.innerHTML=rows.map(r=>{let o=sum([r]);return '<tr><td>'+esc(r.name)+'</td><td>'+fmt(o.a)+' / '+fmt(o.n)+'</td><td>'+fmt(o.b)+'</td><td>'+pct(o.v)+'</td><td>'+fmt(o.c)+'</td><td>'+fmt(o.d)+'</td></tr>'}).join('')
 foot.textContent='來源：福圓號班表與打卡 ｜ 統計至 '+cutoff+' ｜ 含補登，按目前人員歸屬統計。導入前後工時由管理員填報。'
@@ -3285,6 +3302,8 @@ async function loadReport(selected='',filter=''){
     data=results.filter(row=>allowed.some(g=>g.id===row.group))
     const current=data.filter(r=>r.month===m)
     if(!current.length)throw Error('資料讀取失敗')
+    const sharedReview={group:null,name:'全公司共用',month:m,hours:current[0].review,revision:current[0].reviewRevision}
+    for(const row of current)row.sharedReview=sharedReview
     cutoff=m===months[0]?until:new Date(Date.parse(shiftMonth(m,1)+'-01')-86400000).toISOString().slice(0,10)
     view.replaceChildren(document.getElementById('dashboard').content.cloneNode(true))
     const month=view.querySelector('#month'),team=view.querySelector('#team')
@@ -3325,13 +3344,14 @@ window.addEventListener('storage',e=>{if(!e.key||e.key.startsWith('scheduler.sup
 api.initializeAuth().then(({profile})=>profile?loadReport():login()).catch(()=>login('請重新登入。'))
 
 function editHours(rows,ticket){
+  rows=[...rows,rows[0].sharedReview]
   const dialog=document.getElementById('editor')
   dialog.innerHTML='<div class="row"><h2>'+rows[0].month+'　填報工時</h2><button type="button" aria-label="關閉">✕</button></div>'+
-    '<p>請以相同工作量填寫每月總工時，單位為小時。請以半小時為單位填寫，未統計的項目請兩欄都留空。</p>'
+    '<p>每月工時以 0.5 小時為單位，未統計時兩欄留空。審核工時由所有群組共用。</p>'
   dialog.querySelector('button').onclick=()=>dialog.close()
   const form=document.createElement('form')
   form.innerHTML=rows.map(r=>'<fieldset><legend>'+esc(r.name)+'</legend>'+
-    ['排班','算薪'].map((task,i)=>'<div class="pair"><b>'+task+'</b>'+['導入前','導入後'].map((title,j)=>
+    (r.group===null?['審核']:['排班','算薪']).map((task,i)=>'<div class="pair"><b>'+task+'</b>'+['導入前','導入後'].map((title,j)=>
       '<label>'+title+'<input type="number" inputmode="decimal" min="0" max="999999.5" step="0.5" value="'+(r.hours[2*i+j]??'')+'"></label>').join('')+'</div>').join('')+'</fieldset>').join('')+
     '<p role="alert"></p><button class="primary">儲存</button>'
   dialog.append(form)
@@ -3339,7 +3359,7 @@ function editHours(rows,ticket){
   form.onsubmit=async event=>{
     event.preventDefault()
     const updates=rows.map((r,i)=>({r,hours:[...form.querySelectorAll('fieldset')[i].querySelectorAll('input')].map(el=>el.value===''?null:el.valueAsNumber)}))
-    if(updates.some(({hours:h})=>[0,2].some(i=>(h[i]==null)!==(h[i+1]==null)))){
+    if(updates.some(({hours:h})=>h.some((v,i)=>i%2===0&&(v==null)!==(h[i+1]==null)))){
       note.textContent='請成對填寫導入前與導入後工時。';return
     }
     save.disabled=true

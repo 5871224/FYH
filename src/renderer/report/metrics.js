@@ -20,3 +20,13 @@ function compareHours(rows,offset){
   const before=total(0),after=total(1)
   return {count:pairs.length,before:before/100,after:after/100,saved:(before-after)/100,rate:before?100*(before-after)/before:null}
 }
+
+function attendanceTotals(rows){
+  const totals={regular:0,overtime:0,leave:0,incomplete:0,gps:0,ip:0,unknown:0}
+  const issues={}
+  for(const {stats} of rows){
+    for(const key of Object.keys(totals))totals[key]+=stats[key]
+    for(const [name,count] of Object.entries(stats.issues))issues[name]=(issues[name]??0)+count
+  }
+  return {...totals,issues,issueCount:Object.values(issues).reduce((a,b)=>a+b,0)}
+}

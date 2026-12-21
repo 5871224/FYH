@@ -25,3 +25,11 @@ test('工時加總、未填、零基準及增加工時',()=>{
   assert.equal(p.saved,-3)
   assert.equal(context.compareHours(rows.slice(0,1),2),null)
 })
+
+test('跨群組逐項累計異常，區分打卡來源並保留請假分鐘',()=>{
+  const a={regular:480,overtime:30,leave:70,incomplete:0,gps:1,ip:1,unknown:0,issues:{遲到:1,早退:1}}
+  const b={regular:0,overtime:0,leave:480,incomplete:0,gps:0,ip:0,unknown:1,issues:{遲到:1}}
+  const t=context.attendanceTotals([{stats:a},{stats:b}])
+  assert.deepEqual([t.regular,t.overtime,t.leave,t.gps,t.ip,t.unknown],[480,30,550,1,1,1])
+  assert.deepEqual([t.issueCount,t.issues.遲到,t.issues.早退],[3,2,1])
+})
