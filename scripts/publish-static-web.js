@@ -6,8 +6,8 @@ const sourceDir = path.join(rootDir, "src", "renderer");
 const outputDir = path.join(rootDir, "docs");
 const cnamePath = path.join(outputDir, "CNAME");
 // CSS modules and individual JavaScript modules are development sources.
-// Production publishes only app.css, app-config.js and the generated app.js.
-const sourceOnlyDirectories = new Set(["css"]);
+// The independent report shares authentication and the review API with the main bundle.
+const sourceOnlyDirectories = new Set(["css", "report"]);
 const publishedJavaScriptFiles = new Set(["app-config.js", "app.js"]);
 
 async function readOptionalFile(filePath) {
@@ -53,6 +53,14 @@ async function main() {
   await fs.rm(outputDir, { recursive: true, force: true });
   await fs.mkdir(outputDir, { recursive: true });
   const files = await copyRendererFiles();
+  const reportModules = ["browser-exporter.js", "web-api.js", "report/metrics.js", "report/charts.js", "report/page.js"];
+  const scripts = await Promise.all(reportModules.map(file => fs.readFile(path.join(sourceDir, file), "utf8")));
+  const index = await fs.readFile(path.join(sourceDir, "index.html"), "utf8");
+  const authScript = [...index.matchAll(/<script>([\s\S]*?)<\/script>/g)].find(match => match[1].includes('Object.defineProperty(window, "schedulerApi"'));
+  if (!authScript) throw new Error("Missing scheduler authentication facade");
+  scripts.unshift(authScript[1]);
+  await fs.writeFile(path.join(outputDir, "report.js"), "(() => {\n" + scripts.join("\n;\n") + "\n})();\n");
+  await fs.copyFile(path.join(sourceDir, "css/report.css"), path.join(outputDir, "report.css"));
   if (cname !== null) {
     await fs.writeFile(cnamePath, cname, "utf8");
   }

@@ -220,3 +220,6 @@ node --test tests/schedule-group-period-loading.test.js
 4. 若有 SQL / Edge Function 變更，依正式部署程序套用 migration／部署 Edge Function，並同步部署腳本。
 5. 確認 `main` 正式驗證 workflow 與 GitHub Pages 部署成功；核對正式網站載入的 bundle 版本及內容與本次發布成品一致。前端更新後，原本長時間開啟的分頁需重新載入才能使用新程式。
 6. 權限變更需驗證重新登入、切換群組、離開再進頁面與重新整理後仍顯示相同正確功能。
+
+## 獨立排班月報
+直接開啟 /report.html。登入後依各群組的 attendance_review 權限讀取正式簽到審核資料。報告頁由 src/renderer/report.html、css/report.css、report/ 內模組及共用登入與 API 原始碼經 web:publish 建置，無須另設資料庫或部署端點。
