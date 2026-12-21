@@ -6,7 +6,7 @@
 <template id="dashboard"><div class="row heading"><div><h1>排班系統成效月報</h1><p id="summary"></p></div><div class="filters"><span class="tag" id="source">正式資料</span><select id="month" aria-label="月份"></select><select id="team" aria-label="群組"></select><b class="printonly" id="scope"></b></div></div>
 <div class="grid" id="cards"></div>
 <div class="grid plots"><article><div class="row"><h2>打卡趨勢</h2><div class="filters"><span class="legend"><i class="dot" style="--c:#bf5a24"></i>打卡人數占比</span><span class="legend"><i class="dot" style="--c:#23786c"></i>打卡完整率</span></div></div><div class="scroll" id="trend"></div></article>
-<article><h2>排班打卡分布（班）</h2><div class="ringbox" id="ring"></div><div class="note" id="check"></div></article></div>
+<article><h2>打卡異常分布</h2><div class="ringbox" id="ring"></div></article></div>
 <div class="grid attendance">
 <article><div class="row"><h2>出勤時數</h2><small>小時</small></div><div id="durations"></div></article>
 <article><div class="row"><h2>打卡方式</h2><small>次</small></div><div id="methods"></div></article>
@@ -22,4 +22,4 @@
 <p>上班及加班取簽到簿登錄時數。全天請假計 8 小時，部分請假依起訖時間計算，排除例假及休息日，包含沒有班別的請假。</p>
 <p>打卡方式按上、下班各計一次，包含未排班打卡。人工補登、修改或來源不明另列。異常依簽到審核項目逐項計次，同日缺上下班各計一次。</p></dialog>
 <dialog id="editor"></dialog>
-<script src="./app-config.js"></script><script src="./report.js?v=20261221-company"></script></body></html>
+<script src="./app-config.js"></script><script src="./report.js?v=20261221-issues"></script></body></html>
