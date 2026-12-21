@@ -27,7 +27,10 @@ const parts=Object.entries(totals.issues).filter(([,n])=>n>0).sort((a,b)=>b[1]-a
 let offset=0
 ring.innerHTML='<svg viewBox="0 0 180 180" role="img" aria-label="打卡異常項目分布"><circle cx="90" cy="90" r="73" fill="none" stroke="#eee9df" stroke-width="19"/>'+parts.map(([l,k,col])=>{let p=k*100/totals.issueCount;offset+=p;return '<circle cx="90" cy="90" r="73" fill="none" stroke="'+col+'" stroke-width="19" pathLength="100" stroke-dasharray="'+p+' 100" stroke-dashoffset="'+(p-offset)+'" transform="rotate(-90 90 90)"/>'}).join('')+'<text x="90" y="91" text-anchor="middle" font-size="30" font-weight="700" fill="#382b24">'+fmt(totals.issueCount)+'</text><text x="90" y="114" text-anchor="middle" font-size="14" fill="#786b60">異常次數</text></svg><div class="keys">'+parts.map(([l,k,col])=>'<div class="row"><span class="legend"><i class="dot" style="--c:'+col+'"></i>'+esc(l)+'</span><b>'+fmt(k)+'</b></div>').join('')+'</div>'
 const statLine=(title,value)=>'<div class="row"><span>'+esc(title)+'</span><b>'+fmt(value)+'</b></div>'
-view.querySelector('#durations').innerHTML=statLine('上班',totals.regular/60)+statLine('加班',totals.overtime/60)+statLine('請假',totals.leave/60)+
+const fullNames=new Map([['特','特休'],['事','事假'],['病','病假'],['喪','喪假'],['公','公假'],['生理','生理假'],['國定','國定假日'],['颱風','颱風假'],['曠','曠職']])
+const breakdown=totals.leaveTypes.map(item=>statLine(fullNames.get(item.name)??item.name,item.minutes/60)).join('')
+view.querySelector('#durations').innerHTML=statLine('上班',totals.regular/60)+statLine('加班',totals.overtime/60)+statLine('請假合計',totals.leave/60)+
+  (breakdown?'<div class="leave-detail">'+breakdown+'</div>':'')+
   (totals.incomplete?'<small>另有 '+fmt(totals.incomplete)+' 筆請假缺少起訖時間，未計入。</small>':'')
 view.querySelector('#methods').innerHTML=statLine('GPS',totals.gps)+statLine('IP',totals.ip)+statLine('人工／未記錄',totals.unknown)
 view.querySelector('#issueCount').textContent=fmt(totals.issueCount)+' 次'

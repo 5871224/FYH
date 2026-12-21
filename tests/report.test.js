@@ -33,3 +33,14 @@ test('跨群組逐項累計異常，區分打卡來源並保留請假分鐘',()=
   assert.deepEqual([t.regular,t.overtime,t.leave,t.gps,t.ip,t.unknown],[480,30,550,1,1,1])
   assert.deepEqual([t.issueCount,t.issues.遲到,t.issues.早退],[3,2,1])
 })
+
+test('請假分項跨群組按代碼累計，切回單一群組不重複加總',()=>{
+  const row=leaveTypes=>({stats:{regular:0,overtime:0,leave:leaveTypes.reduce((n,t)=>n+t.minutes,0),incomplete:0,gps:0,ip:0,unknown:0,issues:{},leaveTypes}})
+  const first=row([{code:'0010',name:'事',position:2,minutes:70}])
+  const second=row([{code:'0017',name:'特',position:1,minutes:480},{code:'0010',name:'事',position:2,minutes:20}])
+  const t=context.attendanceTotals([first,second])
+  assert.deepEqual(Array.from(t.leaveTypes,v=>v.minutes),[480,90])
+  assert.equal(t.leave,570)
+  assert.equal(context.attendanceTotals([first]).leaveTypes[0].minutes,70)
+  assert.equal(context.attendanceTotals([row([])]).leaveTypes.length,0)
+})

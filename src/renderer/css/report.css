@@ -3,6 +3,9 @@
 .grid.attendance{grid-template-columns:1fr 1fr 2fr;break-inside:avoid}
 .attendance article>div+div{padding-top:8px}
 .attendance article>div+div .row{padding-block:3px;border-top:1px solid #eee7dd}
+.leave-detail{margin:3px 0 0 6px;padding-left:12px;border-left:2px solid #e8d7bf;font-size:14px;color:#705849}
+.attendance .leave-detail .row{border-top:0;padding-block:2px}
+.attendance .leave-detail b{color:inherit;font-weight:500}
 .attendance b{color:#23786c}
 #issues{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:20px}
 #issueCount,#issues b{color:#a34122}
