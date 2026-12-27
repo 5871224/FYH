@@ -248,6 +248,8 @@ const fyhLocalization = (() => {
     "密碼已修改": "Đã đổi mật khẩu",
     "請選擇正確的開始日期與結束日期": "Chọn ngày bắt đầu và kết thúc hợp lệ",
     "列印結束日期不可超過班表公開日期": "Ngày kết thúc in không được sau ngày công bố lịch",
+    "簽到紀錄已異動，請重新載入": "Dữ liệu chấm công đã thay đổi. Vui lòng tải lại trang.",
+    "儲存簽到資料失敗": "Không thể lưu dữ liệu chấm công",
     "簽到資料已更新，狀態已回到未審": "Đã cập nhật chấm công, chuyển về chưa duyệt",
     "常用備註已儲存": "Đã lưu ghi chú",
     "請先勾選簽到紀錄": "Chọn bản ghi chấm công trước",

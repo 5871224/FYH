@@ -92,10 +92,13 @@ function minutesToHours(value: unknown) {
   return value === null || value === undefined ? null : Number(value) / 60;
 }
 
-function timeToIso(workDate: string, value: unknown) {
+function timeToIso(workDate: string, value: unknown, original: string | null) {
   const time = String(value || "").trim();
   if (!time) return null;
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("打卡時間格式錯誤");
+  const [hour, minute] = time.split(":").map(Number);
+  // Minute-only form controls must not discard the original date or subsecond precision.
+  if (original && punchMinutes(original) === hour * 60 + minute) return original;
   return new Date(`${workDate}T${time}:00+08:00`).toISOString();
 }
 
@@ -305,7 +308,7 @@ async function buildReviewRows(ctx: any, body: any, actor: any, exportOnly = fal
       const departmentId = schedule.schedule?.support_department_id || member.home_department_id || "";
       const groupName = current?.group_name_snapshot || groupNames.get(member.group_id) || "";
       rows.push({
-        id: current?.id || "", user_id: member.id, work_date: date,
+        id: current?.id || "", user_id: member.id, work_date: date, updatedAt: current?.updated_at ?? null,
         employee_code: member.employee_code || "",
         employee_name: exportOnly
           ? (member.full_name || "")
@@ -360,12 +363,17 @@ async function reviewSave(ctx: any, body: any, actor: any) {
   const workDate = validDate(body?.workDate, "");
   if (!userId || !workDate) throw new Error("缺少人員或日期");
   const target = await ensureTargetAllowed(ctx, actor, userId);
-  const existing = await ctx.supabaseAdmin.from("attendance_days").select("updated_at,clock_in_location,clock_out_location")
+  const existing = await ctx.supabaseAdmin.from("attendance_days").select("updated_at,clock_in_at,clock_out_at,clock_in_location,clock_out_location")
     .eq("user_id", userId).eq("work_date", workDate).maybeSingle();
   if (existing.error) throw existing.error;
+  const expected = body?.expectedUpdatedAt;
+  // Only an explicit null means the editor opened a day without an attendance row.
+  if (expected !== (existing.data ? existing.data.updated_at : null) || expected === undefined) {
+    throw new Error("簽到紀錄已異動，請重新載入");
+  }
   const old = existing.data || {};
-  const clockInAt = timeToIso(workDate, body?.clockInTime);
-  const clockOutAt = timeToIso(workDate, body?.clockOutTime);
+  const clockInAt = timeToIso(workDate, body?.clockInTime, old.clock_in_at);
+  const clockOutAt = timeToIso(workDate, body?.clockOutTime, old.clock_out_at);
   const update: any = {
     clock_in_at: clockInAt, clock_out_at: clockOutAt,
     regular_minutes: hoursToMinutes(body?.regularHours),
@@ -378,7 +386,7 @@ async function reviewSave(ctx: any, body: any, actor: any) {
   ]);
   const result = await ctx.supabaseAdmin.rpc("write_attendance_days_v1", {
     p_actor_id: actor.id, p_action: "admin_edit", p_reason: String(body?.reason || ""),
-    p_rows: [{ user_id: userId, work_date: workDate, group_id: target.group_id, updated_at: old.updated_at, ...update }]
+    p_rows: [{ user_id: userId, work_date: workDate, group_id: target.group_id, updated_at: expected, ...update }]
   });
   if (result.error) throw new Error(result.error.message);
   return { ok: true, record: result.data[0] };

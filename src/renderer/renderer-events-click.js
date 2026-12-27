@@ -219,7 +219,7 @@ function bindDelegatedClickEvents() {
       return;
     }
     if (target.dataset.saveAttendanceReview) {
-      await saveAttendanceReviewEdit(target.dataset.saveAttendanceReview);
+      await saveAttendanceReviewEdit(target);
       return;
     }
     if (target.dataset.toggleAttendanceReview) {

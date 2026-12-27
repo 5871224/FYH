@@ -30,6 +30,10 @@ function attendanceReviewLocationOptions(row, location) {
 
 function openAttendanceReviewEditModal(token) {
   const row = findAttendanceReviewRow(token);
+  if (row.updatedAt === undefined || (row.id && !row.updatedAt)) {
+    showInfoMessage("簽到紀錄已異動，請重新載入");
+    return;
+  }
   openEntityListModal({
     title: "編輯簽到紀錄",
     modalClass: "modal attendance-edit-modal",
@@ -43,17 +47,22 @@ function openAttendanceReviewEditModal(token) {
       <div class="form-row"><label>加班時數</label><input id="reviewOvertimeHours" type="number" min="0" step="0.5" value="${row.overtimeHours === null || row.overtimeHours === undefined ? "" : escapeHtml(String(row.overtimeHours))}"></div>
       <div class="form-row form-row-wide"><label>備註</label><textarea id="reviewAttendanceNote" rows="4">${escapeHtml(row.note || "")}</textarea></div>
       <div class="form-row form-row-wide"><label>本次異動原因</label><textarea id="reviewAttendanceReason" rows="2" placeholder="選填，會保存於修改歷程"></textarea></div>
-    </div>`,
-    footerButtons: `<button class="btn-cancel" type="button" data-close-button="true">取消</button><button class="btn-primary" type="button" data-save-attendance-review="${escapeHtml(token)}">儲存</button>`
+    </div><div id="reviewSaveError" role="alert"></div>`,
+    footerButtons: `<button class="btn-cancel" type="button" data-close-button="true">取消</button><button class="btn-primary" type="button" data-save-attendance-review="${escapeHtml(token)}" data-review-version="${escapeHtml(row.updatedAt ?? "")}">儲存</button>`
   });
 }
 
-async function saveAttendanceReviewEdit(token) {
-  const row = findAttendanceReviewRow(token);
+async function saveAttendanceReviewEdit(button) {
+  if (button.disabled) return;
+  const [userId, workDate] = button.dataset.saveAttendanceReview.split(":");
+  const version = button.dataset.reviewVersion;
+  const alert = document.getElementById("reviewSaveError");
+  alert.textContent = "";
+  button.disabled = true;
   try {
     await window.schedulerApi.saveAttendanceReviewRecord({
-      userId: row.user_id,
-      workDate: row.work_date,
+      userId, workDate,
+      expectedUpdatedAt: version === "" ? null : version,
       clockInTime: document.getElementById("reviewClockInTime")?.value || "",
       clockOutTime: document.getElementById("reviewClockOutTime")?.value || "",
       clockInLocationDepartmentId: document.getElementById("reviewClockInLocation")?.value || "",
@@ -63,12 +72,14 @@ async function saveAttendanceReviewEdit(token) {
       note: document.getElementById("reviewAttendanceNote")?.value || "",
       reason: document.getElementById("reviewAttendanceReason")?.value || ""
     });
-    closeModal();
+    if (button.isConnected) closeModal();
     await Promise.all([loadAttendanceReview(false), loadRecordsPage(false)]);
     renderAll();
     showInfoMessage("簽到資料已更新，狀態已回到未審");
   } catch (error) {
-    setSaveStatus(`儲存簽到資料失敗：${error.message}`);
+    alert.textContent = window.fyhI18n.translate(error.message || "儲存簽到資料失敗");
+  } finally {
+    button.disabled = false;
   }
 }
 
