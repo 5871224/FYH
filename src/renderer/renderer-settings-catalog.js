@@ -258,12 +258,22 @@ async function saveShiftFromModal(mode) {
   const returnTo = modalContext.returnTo || null;
   const name = document.getElementById("shiftName")?.value.trim();
   const nameVi = document.getElementById("shiftNameVi")?.value.trim() || "";
+  const startTime = readTimeInputValue("shiftStartTime");
+  const endTime = readTimeInputValue("shiftEndTime");
+  if (!startTime || !endTime) {
+    const message = !startTime && !endTime
+      ? "請填寫完整的上班時間和下班時間"
+      : !startTime ? "請填寫完整的上班時間" : "請填寫完整的下班時間";
+    reportValidationError(message);
+    const field = !startTime ? "shiftStartTime" : "shiftEndTime";
+    const hour = document.getElementById(field + "Hour");
+    (hour?.value ? document.getElementById(field + "Minute") : hour)?.focus();
+    return;
+  }
   if (!name) {
     document.getElementById("shiftName")?.focus();
     return;
   }
-  const startTime = readTimeInputValue("shiftStartTime");
-  const endTime = readTimeInputValue("shiftEndTime");
   if (!isValidTimeRange(startTime, endTime)) {
     reportValidationError("上班時間必須早於下班時間");
     return;

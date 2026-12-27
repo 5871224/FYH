@@ -3525,6 +3525,9 @@ const fyhLocalization = (() => {
     "自動排班預覽沒有需要套用的變更": "Không có thay đổi xếp ca để áp dụng",
     "已套用自動排班預覽": "Đã áp dụng xếp ca",
     "已取消自動排班預覽": "Đã hủy xem trước xếp ca",
+    "請填寫完整的上班時間和下班時間": "Vui lòng nhập đầy đủ giờ vào và giờ ra.",
+    "請填寫完整的上班時間": "Vui lòng nhập đầy đủ giờ vào.",
+    "請填寫完整的下班時間": "Vui lòng nhập đầy đủ giờ ra.",
     "上班時間必須早於下班時間": "Giờ vào phải trước giờ ra",
     "請選擇適用單位": "Chọn bộ phận áp dụng",
     "休息1開始時間必須早於結束時間": "Giờ bắt đầu nghỉ 1 phải trước giờ kết thúc",
@@ -8025,12 +8028,22 @@ async function saveShiftFromModal(mode) {
   const returnTo = modalContext.returnTo || null;
   const name = document.getElementById("shiftName")?.value.trim();
   const nameVi = document.getElementById("shiftNameVi")?.value.trim() || "";
+  const startTime = readTimeInputValue("shiftStartTime");
+  const endTime = readTimeInputValue("shiftEndTime");
+  if (!startTime || !endTime) {
+    const message = !startTime && !endTime
+      ? "請填寫完整的上班時間和下班時間"
+      : !startTime ? "請填寫完整的上班時間" : "請填寫完整的下班時間";
+    reportValidationError(message);
+    const field = !startTime ? "shiftStartTime" : "shiftEndTime";
+    const hour = document.getElementById(field + "Hour");
+    (hour?.value ? document.getElementById(field + "Minute") : hour)?.focus();
+    return;
+  }
   if (!name) {
     document.getElementById("shiftName")?.focus();
     return;
   }
-  const startTime = readTimeInputValue("shiftStartTime");
-  const endTime = readTimeInputValue("shiftEndTime");
   if (!isValidTimeRange(startTime, endTime)) {
     reportValidationError("上班時間必須早於下班時間");
     return;
