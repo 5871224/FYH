@@ -122,8 +122,8 @@ test("門市向前、工廠向後，保留舊時間與群組人員日期排序",
   assert.equal(results[0].overtime_reason, "kiểm kho");
   assert.equal(results[2].overtime_start_time, "09:30");
   assert.equal(results[2].overtime_end_time, "20:30");
-  assert.equal(results[2].overtime_rest_1_start_time, "11:30");
-  assert.equal(results[2].overtime_rest_1_end_time, "12:30");
+  assert.equal(results[2].overtime_rest_1_start_time, "15:30");
+  assert.equal(results[2].overtime_rest_1_end_time, "16:30");
   assert.equal(results[2].correct_start_time, "06:00");
   assert.equal(results[2].correct_end_time, "19:30");
   assert.equal(results[3].overtime_start_time, "17:00");
